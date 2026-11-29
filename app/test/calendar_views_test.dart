@@ -1,13 +1,133 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minder/application/calendar_controller.dart';
 import 'package:minder/domain/calendar_period.dart';
+import 'package:minder/ui/calendar_screen.dart';
+import 'package:minder/ui/calendar_view_bar.dart';
+import 'package:minder/ui/tokens.dart';
 
 import 'calendar_fakes.dart';
 
 CalendarController thursday(FakeItems repo) =>
     CalendarController(repo, now: () => DateTime(2026, 11, 26, 10));
 
+Future<CalendarController> showCalendar(
+  WidgetTester tester,
+  FakeItems repo, {
+  CalendarView view = CalendarView.month,
+  Size size = const Size(412, 892),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final c = thursday(repo);
+  await c.setView(view);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: Tokens.theme,
+      home: CalendarScreen(controller: c),
+    ),
+  );
+  await tester.pumpAndSettle();
+  addTearDown(c.dispose);
+  return c;
+}
+
 void main() {
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .platformDispatcher
+        .accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+  });
+  tearDown(() {
+    TestWidgetsFlutterBinding.instance.platformDispatcher
+        .clearAccessibilityFeaturesTestValue();
+  });
+  setUpAll(loadCalendarFonts);
+
+  test('period titles name the month, the week and the day', () {
+    expect(periodTitle(CalendarView.month, DateTime(2026, 11, 26)), (
+      title: 'November',
+      subtitle: '2026',
+    ));
+    expect(periodTitle(CalendarView.week, DateTime(2026, 11, 26)), (
+      title: '23–29 Nov',
+      subtitle: '2026',
+    ));
+    expect(periodTitle(CalendarView.week, DateTime(2026, 12, 1)), (
+      title: '30 Nov – 6 Dec',
+      subtitle: '2026',
+    ));
+    expect(periodTitle(CalendarView.week, DateTime(2026, 12, 31)), (
+      title: '28 Dec – 3 Jan',
+      subtitle: '2026–2027',
+    ));
+    expect(periodTitle(CalendarView.day, DateTime(2026, 11, 26)), (
+      title: 'Thursday',
+      subtitle: '26 Nov 2026',
+    ));
+  });
+
+  group('View row', () {
+    testWidgets('has Day, Week, Month and Today at 44 px', (tester) async {
+      await showCalendar(tester, FakeItems());
+      for (final label in ['Day', 'Week', 'Month', 'Today']) {
+        expect(tester.getSize(find.text(label)).height, lessThan(44));
+        final target = find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && (w.properties.button ?? false),
+          ),
+        );
+        expect(tester.getSize(target.first).height, greaterThanOrEqualTo(44));
+      }
+    });
+
+    testWidgets('marks the current view with a Signal fill', (tester) async {
+      await showCalendar(tester, FakeItems());
+      Color? fill(String label) => tester
+          .widget<Material>(
+            find
+                .ancestor(of: find.text(label), matching: find.byType(Material))
+                .first,
+          )
+          .color;
+      expect(fill('Month'), Tokens.signal);
+      expect(fill('Week'), Tokens.panel);
+      expect(
+        tester.getSemantics(find.text('Month')),
+        containsSemantics(isButton: true, isSelected: true, label: 'Month'),
+      );
+      expect(
+        tester.getSemantics(find.text('Week')),
+        containsSemantics(isButton: true, isSelected: false, label: 'Week'),
+      );
+    });
+
+    testWidgets('tapping Week shows the week', (tester) async {
+      final c = await showCalendar(tester, FakeItems());
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(c.view, CalendarView.week);
+      expect(find.text('23–29 Nov'), findsOneWidget);
+      expect(find.byTooltip('Next week'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Today sits in the view row above the period, not in the agenda',
+      (tester) async {
+        await showCalendar(tester, FakeItems());
+        expect(find.text('Today'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Today')).dy,
+          lessThan(tester.getTopLeft(find.text('November')).dy),
+        );
+      },
+    );
+  });
+
   group('Controller views', () {
     test('week view loads Monday to Monday and steps seven days', () async {
       final repo = FakeItems();
