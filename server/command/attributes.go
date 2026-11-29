@@ -12,12 +12,22 @@ import (
 )
 
 // setAttributes applies optional item fields to a proposal preview.
-func setAttributes(t port.Transaction, p domain.Proposal, i *domain.Item) error {
-	if p.Color != "" {
-		i.Color = p.Color
+// assign clears dst when asked and then sets a non-zero value, so a proposal can clear and
+// set a field in one step.
+func assign[T comparable](dst *T, value T, clear bool) {
+	var zero T
+	if clear {
+		*dst = zero
 	}
+	if value != zero {
+		*dst = value
+	}
+}
+
+func setAttributes(t port.Transaction, p domain.Proposal, i *domain.Item) error {
+	assign(&i.Color, p.Color, false)
 	if p.Status != "" {
-		if p.Status != domain.ItemOpen && p.Status != domain.ItemInProgress {
+		if !p.Status.Live() {
 			return &domain.Invalid{Field: "status", Message: "Use open or in progress. Use complete or cancel for the other statuses."}
 		}
 		if i.Status == domain.ItemDone {
@@ -26,30 +36,20 @@ func setAttributes(t port.Transaction, p domain.Proposal, i *domain.Item) error 
 		}
 		i.Status = p.Status
 	}
-	if p.DateEnd != "" {
-		i.DateEnd = p.DateEnd
-	}
-	if p.ClearLocation || (p.Location != "" && p.Location != i.Location) {
-		i.LocationKind = ""
-	}
-	if p.LocationKind != "" {
-		i.LocationKind = p.LocationKind
-	}
+	assign(&i.DateEnd, p.DateEnd, false)
+	// A new or cleared location loses its old classification unless the proposal sends one.
+	assign(&i.LocationKind, p.LocationKind, p.ClearLocation || (p.Location != "" && p.Location != i.Location))
 	// A duration previously derived from the event range is not a new constraint.
 	if i.EndAt != "" && (p.StartAt != "" || p.EndAt != "" || p.ClearEnd) && p.DurationMinutes == 0 {
 		i.DurationMinutes = 0
 	}
-
 	if p.ClearDetails {
 		i.Details = nil
 	}
 	if p.Details != nil {
 		i.Details = append([]domain.Detail{}, p.Details...)
 	}
-
-	if p.Kind != "" {
-		i.Kind = p.Kind
-	}
+	assign(&i.Kind, p.Kind, false)
 	for _, f := range []struct {
 		dst   *string
 		value string
@@ -60,71 +60,23 @@ func setAttributes(t port.Transaction, p domain.Proposal, i *domain.Item) error 
 		{&i.EndAt, p.EndAt, p.ClearEnd}, {&i.StartDate, p.StartDate, p.ClearStartDate},
 		{&i.EndDate, p.EndDate, p.ClearEndDate}, {&i.DueDate, p.DueDate, p.ClearDueDate},
 		{&i.StartTimezone, p.StartTimezone, p.ClearStartTimezone}, {&i.EndTimezone, p.EndTimezone, p.ClearEndTimezone},
+		{&i.StartAt, p.StartAt, p.ClearStart}, {&i.Location, p.Location, p.ClearLocation},
 	} {
-		if f.clear {
-			*f.dst = ""
-		}
-		if f.value != "" {
-			*f.dst = f.value
-		}
+		assign(f.dst, f.value, f.clear)
 	}
-
-	if p.ClearStart {
-		i.StartAt = ""
-	}
-	if p.StartAt != "" {
-		i.StartAt = p.StartAt
-	}
-	if p.ClearDuration {
-		i.DurationMinutes = 0
-	}
-	if p.DurationMinutes != 0 {
-		i.DurationMinutes = p.DurationMinutes
-	}
-	if p.ClearPriority {
-		i.Priority = 0
-	}
-	if p.Priority != 0 {
-		i.Priority = p.Priority
-	}
-	if p.ClearLocation {
-		i.Location = ""
-	}
-	if p.Location != "" {
-		i.Location = p.Location
-	}
+	assign(&i.DurationMinutes, p.DurationMinutes, p.ClearDuration)
+	assign(&i.Priority, p.Priority, p.ClearPriority)
 	if p.ClearReminderOffsets {
 		i.ReminderOffsets = nil
 	}
 	if len(p.ReminderOffsets) > 0 {
 		i.ReminderOffsets = p.ReminderOffsets
 	}
-	if p.ClearList {
-		i.List = ""
+	if e := setList(t, p, i); e != nil {
+		return e
 	}
-	if name := strings.TrimSpace(p.List); name != "" {
-		names, e := t.ListNames()
-		if e != nil {
-			return e
-		}
-		i.List = name
-		for _, n := range names {
-			if strings.EqualFold(n, name) {
-				i.List = n
-			}
-		}
-	}
-	if p.ClearProfile {
-		i.ProfileID = ""
-	}
-	if p.Profile != "" {
-		if _, e := t.Profile(p.Profile); e != nil {
-			if e == domain.ErrNotFound {
-				return &domain.Invalid{Field: "profile", Message: "Choose an existing profile."}
-			}
-			return e
-		}
-		i.ProfileID = p.Profile
+	if e := setProfile(t, p, i); e != nil {
+		return e
 	}
 	if p.ClearRecurrence {
 		i.Recurrence = nil
@@ -144,7 +96,45 @@ func setAttributes(t port.Transaction, p domain.Proposal, i *domain.Item) error 
 		}
 	}
 	domain.NormalizeBookingDetails(i, cleared...)
+	return nil
+}
 
+// setList uses the spelling of an existing list that matches the proposed name, ignoring case.
+func setList(t port.Transaction, p domain.Proposal, i *domain.Item) error {
+	if p.ClearList {
+		i.List = ""
+	}
+	name := strings.TrimSpace(p.List)
+	if name == "" {
+		return nil
+	}
+	names, e := t.ListNames()
+	if e != nil {
+		return e
+	}
+	i.List = name
+	for _, n := range names {
+		if strings.EqualFold(n, name) {
+			i.List = n
+		}
+	}
+	return nil
+}
+
+func setProfile(t port.Transaction, p domain.Proposal, i *domain.Item) error {
+	if p.ClearProfile {
+		i.ProfileID = ""
+	}
+	if p.Profile == "" {
+		return nil
+	}
+	if _, e := t.Profile(p.Profile); e != nil {
+		if e == domain.ErrNotFound {
+			return &domain.Invalid{Field: "profile", Message: "Choose an existing profile."}
+		}
+		return e
+	}
+	i.ProfileID = p.Profile
 	return nil
 }
 
