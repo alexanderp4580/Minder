@@ -7,7 +7,7 @@ import (
 
 type Call struct {
 	ID        string `json:"id"`
-	Name      string `json:"name"`
+	Name      Tool   `json:"name"`
 	Arguments string `json:"arguments"`
 }
 type Response struct {
@@ -45,6 +45,25 @@ type Message struct {
 	Content string `json:"content"`
 }
 
+// Tool names a model tool.
+type Tool string
+
+const (
+	ToolListItems         Tool = "list_items"
+	ToolFindFinishedItems Tool = "find_finished_items"
+	ToolFindSources       Tool = "find_sources"
+	ToolReadSource        Tool = "read_source"
+	ToolInspectReview     Tool = "inspect_review"
+	ToolProposeReview     Tool = "propose_review"
+	ToolProposeCreate     Tool = "propose_create"
+	ToolProposeUpdate     Tool = "propose_update"
+	ToolProposeComplete   Tool = "propose_complete"
+	ToolProposeCancel     Tool = "propose_cancel"
+	ToolProposeDelete     Tool = "propose_delete"
+	ToolProposeProfile    Tool = "propose_profile"
+	ToolOfferLookup       Tool = "offer_lookup"
+)
+
 // Role names who speaks in a model message.
 type Role string
 
@@ -78,7 +97,7 @@ type wireCall struct {
 	ID       string `json:"id"`
 	Type     string `json:"type"`
 	Function struct {
-		Name      string `json:"name"`
+		Name      Tool   `json:"name"`
 		Arguments string `json:"arguments"`
 	} `json:"function"`
 }

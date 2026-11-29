@@ -125,15 +125,15 @@ func fail(w http.ResponseWriter, err error) {
 	noteError(w, err)
 	note(w, "error_code", code)
 	switch code {
-	case "invalid_field":
+	case domain.CodeInvalidField:
 		status = 400
-	case "conflict":
+	case domain.CodeConflict:
 		status = 409
-	case "not_found":
+	case domain.CodeNotFound:
 		status = 404
-	case "limit_reached", "busy":
+	case domain.CodeLimitReached, domain.CodeBusy:
 		status = 429
-	case "model_error":
+	case domain.CodeModelError:
 		status = 502
 	}
 	body := map[string]any{"code": code, "message": domain.Describe(err)}
@@ -166,7 +166,7 @@ func (s *Server) authorized(w http.ResponseWriter, r *http.Request) bool {
 	if s.verifier != nil {
 		if e := s.verifier.Authenticate(r); e != nil {
 			noteAuth(w, "unauthorized")
-			write(w, http.StatusUnauthorized, map[string]string{"code": "unauthorized", "message": "Sign in to continue."})
+			write(w, http.StatusUnauthorized, map[string]any{"code": domain.CodeUnauthorized, "message": "Sign in to continue."})
 			return false
 		}
 	}
@@ -179,7 +179,7 @@ func (s *Server) authorized(w http.ResponseWriter, r *http.Request) bool {
 			if origin != scheme+"://"+r.Host {
 				noteAuth(w, "forbidden_origin")
 				note(w, "origin", truncate(origin, 200), "expected_origin", scheme+"://"+r.Host)
-				write(w, http.StatusForbidden, map[string]string{"code": "unauthorized", "message": "Use the app to send this request."})
+				write(w, http.StatusForbidden, map[string]any{"code": domain.CodeUnauthorized, "message": "Use the app to send this request."})
 				return false
 			}
 		}
@@ -242,7 +242,7 @@ func (s *Server) confirm(w http.ResponseWriter, r *http.Request) {
 		if replacement, re := s.commands.Refresh(id); re == nil {
 			noteError(w, e)
 			note(w, "refreshed_entry_id", replacement.ID, "outcome", "conflict_refreshed")
-			write(w, http.StatusConflict, map[string]any{"code": "conflict", "message": e.Error(), "entry": replacement})
+			write(w, http.StatusConflict, map[string]any{"code": domain.CodeConflict, "message": e.Error(), "entry": replacement})
 			return
 		}
 	}

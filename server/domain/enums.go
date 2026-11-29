@@ -74,6 +74,7 @@ const (
 	EntryError    EntryKind = "error"
 	EntryReminder EntryKind = "reminder"
 	EntryCapture  EntryKind = "capture"
+	EntryQuestion EntryKind = "question"
 )
 
 // ChangeAction names what a proposal does.

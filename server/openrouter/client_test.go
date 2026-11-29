@@ -76,7 +76,7 @@ func TestChatToolsIncludeCancelAndDelete(t *testing.T) {
 	for _, tl := range tools() {
 		fn := tl.(map[string]any)["function"].(map[string]any)
 		req := fn["parameters"].(map[string]any)["required"].([]string)
-		names[fn["name"].(string)] = req
+		names[string(fn["name"].(assistant.Tool))] = req
 	}
 	for _, n := range []string{"propose_cancel", "propose_delete"} {
 		req, ok := names[n]
@@ -89,7 +89,7 @@ func TestChatToolsIncludeCancelAndDelete(t *testing.T) {
 func TestChatToolsIncludeTheFinishedItemsLookup(t *testing.T) {
 	for _, tl := range tools() {
 		fn := tl.(map[string]any)["function"].(map[string]any)
-		if fn["name"] != "find_finished_items" {
+		if fn["name"] != assistant.ToolFindFinishedItems {
 			continue
 		}
 		props := fn["parameters"].(map[string]any)["properties"].(map[string]any)

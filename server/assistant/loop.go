@@ -11,7 +11,7 @@ import (
 )
 
 // Read tools return data to the same loop. Every other tool ends the turn.
-var readTools = map[string]bool{"find_sources": true, "read_source": true, "inspect_review": true, "find_finished_items": true}
+var readTools = map[Tool]bool{ToolFindSources: true, ToolReadSource: true, ToolInspectReview: true, ToolFindFinishedItems: true}
 
 // loop is one turn's model conversation: ask, run the read tools, ask again, until the model
 // gives an answer the server can commit.
@@ -68,7 +68,7 @@ func (l *loop) followUp(ctx context.Context, r Response) ([]Message, error) {
 	}
 	var reviews []Call
 	for _, call := range r.Calls {
-		if call.Name == "propose_review" {
+		if call.Name == ToolProposeReview {
 			reviews = append(reviews, call)
 		}
 	}
@@ -98,7 +98,7 @@ func (l *loop) followUp(ctx context.Context, r Response) ([]Message, error) {
 // toolResult runs one read tool, or says why another call was not run.
 func (l *loop) toolResult(ctx context.Context, call Call, reviewProblem string) (string, []Message, error) {
 	switch {
-	case call.Name == "propose_review" && reviewProblem != "":
+	case call.Name == ToolProposeReview && reviewProblem != "":
 		return reviewProblem, nil, nil
 	case !readTools[call.Name]:
 		return "Not run. Call it again once you have the data.", nil, nil
@@ -118,7 +118,7 @@ func (l *loop) finish(ctx context.Context, r Response) (domain.AgentOutcome, err
 	for _, call := range r.Calls {
 		slog.Debug("assistant tool call", "tool", call.Name, "call_id", call.ID, "argument_bytes", len(call.Arguments), "trace_id", domain.TraceID(ctx))
 		switch call.Name {
-		case "list_items":
+		case ToolListItems:
 			var filter struct {
 				List string `json:"list"`
 			}
@@ -129,7 +129,7 @@ func (l *loop) finish(ctx context.Context, r Response) (domain.AgentOutcome, err
 			}
 			lists = append(lists, listText(l.items, filter.List, zone))
 			slog.Info("assistant listed items", "list_filter_set", filter.List != "", "trace_id", domain.TraceID(ctx))
-		case "propose_review":
+		case ToolProposeReview:
 			out.Review = l.patch
 		default:
 			p, err := decodeProposal(call)
@@ -160,17 +160,17 @@ func decodeProposal(call Call) (domain.Proposal, error) {
 		return p, &domain.Invalid{Field: "request", Message: "The proposal was unreadable. Try again."}
 	}
 	switch call.Name {
-	case "propose_create":
+	case ToolProposeCreate:
 		p.Action = domain.ActionCreateItem
-	case "propose_update":
+	case ToolProposeUpdate:
 		p.Action = domain.ActionUpdateItem
-	case "propose_complete":
+	case ToolProposeComplete:
 		p.Action = domain.ActionCompleteItem
-	case "propose_cancel":
+	case ToolProposeCancel:
 		p.Action = domain.ActionCancelItem
-	case "propose_delete":
+	case ToolProposeDelete:
 		p.Action = domain.ActionDeleteItem
-	case "propose_profile":
+	case ToolProposeProfile:
 		p.Action = domain.ActionUpdateProfile
 		if p.ProfileID == "" {
 			p.Action = domain.ActionCreateProfile

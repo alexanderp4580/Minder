@@ -10,8 +10,8 @@ import (
 // Recurrence repeats an item. Fixed repeats keep the schedule; AfterCompletion counts from the day you finish.
 type Recurrence struct {
 	Every           Frequency `json:"every"`
-	Interval        int    `json:"interval"`
-	AfterCompletion bool   `json:"after_completion,omitempty"`
+	Interval        int       `json:"interval"`
+	AfterCompletion bool      `json:"after_completion,omitempty"`
 }
 
 // Profile holds reminder defaults for a kind of item. The reminder time is the due time minus RemindBeforeMinutes.

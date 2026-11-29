@@ -62,7 +62,7 @@ func newAgent(t *testing.T) agentFixture {
 	return agentFixture{a, s, f, sources}
 }
 
-func call(id, name, args string) Call { return Call{ID: id, Name: name, Arguments: args} }
+func call(id string, name Tool, args string) Call { return Call{ID: id, Name: name, Arguments: args} }
 
 func reviewCall(source string, revision int, candidates string) Call {
 	return call("p", "propose_review", `{"source_id":"`+source+`","expected_revision":`+itoa(revision)+`,"summary":"Four things await your review.","notification":"Four items need a decision.","candidates":`+candidates+`}`)

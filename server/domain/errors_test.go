@@ -10,7 +10,7 @@ import (
 func TestErrorCodesNameTheRealCause(t *testing.T) {
 	for _, c := range []struct {
 		err  error
-		code string
+		code domain.Code
 	}{
 		{&domain.Invalid{Field: "title", Message: "x"}, "invalid_field"},
 		{domain.ErrConflict, "conflict"},

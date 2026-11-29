@@ -49,7 +49,7 @@ func (a *Service) lookupMessage(ctx context.Context, offer domain.Offer) Message
 // offerLookup reports whether the model called offer_lookup, and the offer it describes.
 func offerLookup(r Response) (domain.Offer, bool, error) {
 	for _, call := range r.Calls {
-		if call.Name != "offer_lookup" {
+		if call.Name != ToolOfferLookup {
 			continue
 		}
 		var args struct {

@@ -37,16 +37,16 @@ func (l *loop) readTool(ctx context.Context, call Call) (string, []Message, erro
 		}
 	}
 	switch call.Name {
-	case "find_finished_items":
+	case ToolFindFinishedItems:
 		return finishedMessage(l.items, finishedQuery{Query: args.Query, List: args.List}), nil, nil
-	case "inspect_review":
+	case ToolInspectReview:
 		content, err := l.inspectReview(args.SourceID)
 		return content, nil, err
 	}
 	if l.service.sources == nil {
 		return toolError("Sources are not available."), nil, nil
 	}
-	if call.Name == "find_sources" {
+	if call.Name == ToolFindSources {
 		found, err := l.service.sources.FindSources(ctx, args.Query)
 		var invalid *domain.Invalid
 		if errors.As(err, &invalid) {

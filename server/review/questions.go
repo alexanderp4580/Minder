@@ -32,7 +32,7 @@ func PostQuestions(tx port.Transaction, c domain.Capture) error {
 	if c.Kind == domain.SourceChat {
 		text = "Questions about the pasted text."
 	}
-	_, err := tx.PutEntry(domain.Entry{ID: questionEntryID(c.ID, c.Revision), CaptureID: c.ID, Kind: "question", Text: text, Capture: &snapshot})
+	_, err := tx.PutEntry(domain.Entry{ID: questionEntryID(c.ID, c.Revision), CaptureID: c.ID, Kind: domain.EntryQuestion, Text: text, Capture: &snapshot})
 	return err
 }
 
@@ -46,7 +46,7 @@ func CloseQuestions(tx port.Transaction, c domain.Capture, text string) error {
 		if err != nil {
 			return err
 		}
-		if entry.Kind != "question" {
+		if entry.Kind != domain.EntryQuestion {
 			continue
 		}
 		entry.Kind, entry.Text, entry.Capture = domain.EntryMinder, text, nil
