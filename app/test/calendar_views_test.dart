@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minder/application/calendar_controller.dart';
+import 'package:minder/data/wire.dart';
 import 'package:minder/domain/calendar_period.dart';
+import 'package:minder/domain/item.dart';
 import 'package:minder/ui/calendar_screen.dart';
 import 'package:minder/ui/calendar_view_bar.dart';
 import 'package:minder/ui/tokens.dart';
@@ -32,6 +34,40 @@ Future<CalendarController> showCalendar(
   addTearDown(c.dispose);
   return c;
 }
+
+Item timed(String id, String title, String start, [String? end]) =>
+    itemFromJson({
+      'id': id,
+      'title': title,
+      'status': 'open',
+      'start_at': start,
+      'end_at': ?end,
+    });
+
+Item allDay(String id, String title, String date) => itemFromJson({
+  'id': id,
+  'title': title,
+  'status': 'open',
+  'start_date': date,
+});
+
+Rect canvas(WidgetTester tester) =>
+    tester.getRect(find.byKey(const ValueKey('time-grid-canvas')));
+
+Rect block(WidgetTester tester, String id) =>
+    tester.getRect(find.byKey(ValueKey('block-$id')));
+
+double gridOffset(WidgetTester tester) => tester
+    .state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('time-grid')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    )
+    .position
+    .pixels;
 
 void main() {
   setUp(() {
@@ -235,6 +271,235 @@ void main() {
       expect(pending.items.map((i) => i.title), ['Week item']);
       expect(pending.loading, isFalse);
       pending.dispose();
+    });
+  });
+
+  group('Day view', () {
+    testWidgets('a day block starts at its minute and lasts its length', (
+      tester,
+    ) async {
+      await showCalendar(
+        tester,
+        FakeItems()
+          ..items = [
+            timed(
+              'dentist',
+              'Dentist',
+              utc(2026, 11, 26, 9),
+              utc(2026, 11, 26, 9, 30),
+            ),
+            timed(
+              'review',
+              'Team review',
+              utc(2026, 11, 26, 10),
+              utc(2026, 11, 26, 11, 30),
+            ),
+          ],
+        view: CalendarView.day,
+      );
+      expect(block(tester, 'dentist').top - canvas(tester).top, 8 + 540);
+      expect(block(tester, 'dentist').height, 44);
+      expect(block(tester, 'review').top - canvas(tester).top, 8 + 600);
+      expect(block(tester, 'review').height, 90);
+    });
+
+    testWidgets('overlapping blocks sit side by side', (tester) async {
+      await showCalendar(
+        tester,
+        FakeItems()
+          ..items = [
+            timed(
+              'dentist',
+              'Dentist',
+              utc(2026, 11, 26, 9),
+              utc(2026, 11, 26, 9, 30),
+            ),
+            timed('call', 'Call the bank', utc(2026, 11, 26, 9, 15)),
+          ],
+        view: CalendarView.day,
+      );
+      final dentist = block(tester, 'dentist'), call = block(tester, 'call');
+      expect(dentist.width, closeTo(call.width, 0.01));
+      expect(call.left, greaterThanOrEqualTo(dentist.right));
+      expect(find.text('09:15'), findsOneWidget);
+    });
+
+    testWidgets('a deadline block says Due', (tester) async {
+      await showCalendar(
+        tester,
+        FakeItems()
+          ..items = [item('rent', 'Pay rent', due: utc(2026, 11, 26, 17))],
+        view: CalendarView.day,
+      );
+      expect(find.text('Due 17:00'), findsOneWidget);
+      expect(find.bySemanticsLabel('Due 17:00, Pay rent'), findsOneWidget);
+      expect(block(tester, 'rent').top - canvas(tester).top, 8 + 1020);
+    });
+
+    testWidgets('all-day items sit above the grid and open the sheet', (
+      tester,
+    ) async {
+      await showCalendar(
+        tester,
+        FakeItems()..items = [allDay('trip', 'Trip', '2026-11-26')],
+        view: CalendarView.day,
+      );
+      final bar = find.bySemanticsLabel('All day, Trip');
+      expect(bar, findsOneWidget);
+      expect(tester.getSize(bar).height, greaterThanOrEqualTo(44));
+      expect(
+        tester.getRect(bar).bottom,
+        lessThanOrEqualTo(canvas(tester).top + gridOffset(tester)),
+      );
+      await tester.tap(bar);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('item-sheet')), findsOneWidget);
+      expect(find.text('All day'), findsOneWidget);
+    });
+
+    testWidgets('the day opens at the first item when it is not today', (
+      tester,
+    ) async {
+      final c = await showCalendar(
+        tester,
+        FakeItems()
+          ..items = [
+            timed(
+              'dentist',
+              'Dentist',
+              utc(2026, 11, 25, 9),
+              utc(2026, 11, 25, 9, 30),
+            ),
+          ],
+        view: CalendarView.day,
+      );
+      await c.previous();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Day'));
+      await tester.pumpAndSettle();
+      expect(c.selected, DateTime(2026, 11, 25));
+      expect(gridOffset(tester), 510);
+    });
+
+    testWidgets('today opens an hour before now and shows the now line', (
+      tester,
+    ) async {
+      final c = await showCalendar(tester, FakeItems(), view: CalendarView.day);
+      expect(gridOffset(tester), 540);
+      final line = tester.getRect(find.byKey(const ValueKey('now-line')));
+      expect(line.top - canvas(tester).top, 8 + 600);
+      await c.next();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('now-line')), findsNothing);
+    });
+
+    testWidgets('tapping a block opens its card, expanded', (tester) async {
+      await showCalendar(
+        tester,
+        FakeItems()
+          ..items = [
+            timed(
+              'dentist',
+              'Dentist',
+              utc(2026, 11, 26, 10, 30),
+              utc(2026, 11, 26, 11),
+            ),
+          ],
+        view: CalendarView.day,
+      );
+      expect(find.bySemanticsLabel('10:30–11:00, Dentist'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('block-dentist')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('item-sheet')), findsOneWidget);
+      expect(find.text('Hide details'), findsOneWidget);
+    });
+
+    testWidgets('the open sheet shows the newest copy of its item', (
+      tester,
+    ) async {
+      final repo = FakeItems()
+        ..items = [
+          itemFromJson({
+            'id': 'd',
+            'title': 'Dentist',
+            'status': 'open',
+            'start_at': utc(2026, 11, 26, 10, 30),
+            'color': 'blue',
+          }),
+        ];
+      final c = await showCalendar(tester, repo, view: CalendarView.day);
+      await tester.tap(find.byKey(const ValueKey('block-d')));
+      await tester.pumpAndSettle();
+      expect(find.text('Blue'), findsOneWidget);
+      repo.items = [
+        itemFromJson({
+          'id': 'd',
+          'title': 'Dentist',
+          'status': 'open',
+          'start_at': utc(2026, 11, 26, 10, 30),
+          'color': 'amber',
+        }),
+      ];
+      await c.load();
+      await tester.pumpAndSettle();
+      expect(find.text('Amber'), findsOneWidget);
+    });
+
+    testWidgets('deleting from the sheet closes it', (tester) async {
+      await showCalendar(
+        tester,
+        FakeItems()..items = [timed('d', 'Dentist', utc(2026, 11, 26, 10, 30))],
+        view: CalendarView.day,
+      );
+      await tester.tap(find.byKey(const ValueKey('block-d')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('item-sheet')),
+          matching: find.byTooltip('Delete'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('item-sheet')), findsNothing);
+      expect(find.byKey(const ValueKey('block-d')), findsNothing);
+    });
+
+    testWidgets('an empty day says Nothing planned.', (tester) async {
+      await showCalendar(tester, FakeItems(), view: CalendarView.day);
+      expect(find.text('Nothing planned.'), findsOneWidget);
+    });
+
+    testWidgets('matches the day golden', (tester) async {
+      await showCalendar(
+        tester,
+        FakeItems()
+          ..items = [
+            allDay('trip', 'Trip to Ghent', '2026-11-26'),
+            timed(
+              'dentist',
+              'Dentist',
+              utc(2026, 11, 26, 9),
+              utc(2026, 11, 26, 9, 30),
+            ),
+            timed('call', 'Call the bank', utc(2026, 11, 26, 9, 15)),
+            timed(
+              'review',
+              'Team review',
+              utc(2026, 11, 26, 10),
+              utc(2026, 11, 26, 11, 30),
+            ),
+            item('rent', 'Pay rent', due: utc(2026, 11, 26, 13)),
+          ],
+        view: CalendarView.day,
+      );
+      await expectLater(
+        find.byType(CalendarScreen),
+        matchesGoldenFile('goldens/calendar-day.png'),
+      );
     });
   });
 }

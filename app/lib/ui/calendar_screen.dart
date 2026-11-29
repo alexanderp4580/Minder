@@ -3,12 +3,17 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../application/calendar_controller.dart';
+import '../domain/calendar_layout.dart';
 import '../domain/calendar_period.dart';
 import '../domain/capture_repository.dart';
+import '../domain/item.dart';
 import '../domain/link_launcher.dart';
 import 'bottom_nav.dart';
+import 'calendar_day_view.dart';
+import 'calendar_item_sheet.dart';
 import 'calendar_month_view.dart';
 import 'calendar_view_bar.dart';
+import 'format.dart';
 import 'orbital_background.dart';
 import 'screen_header.dart';
 import 'tokens.dart';
@@ -34,15 +39,54 @@ class CalendarScreen extends StatefulWidget {
 class _CalendarScreenState extends State<CalendarScreen> {
   CalendarController get c => widget.controller;
 
+  /// Where the day and week grids open, in minutes from 00:00 (1 px a minute).
+  double _gridOffset = 0;
+
+  /// Set when the grid should open afresh once the period's items have loaded:
+  /// on opening the screen, on a view change and on Today.
+  bool _placeGrid = true;
+  int _placements = 0;
+  late CalendarView _view = c.view;
+
   @override
   void initState() {
     super.initState();
     c.addListener(_changed);
+    _place();
   }
 
   void _changed() {
+    if (c.view != _view) {
+      _view = c.view;
+      _placeGrid = true;
+    }
+    _place();
     if (mounted) setState(() {});
   }
+
+  void _place() {
+    if (!_placeGrid || c.loading) return;
+    _placeGrid = false;
+    _gridOffset = openingMinute(c.periodDays, c.now, c.items).toDouble();
+    _placements++;
+  }
+
+  void _today() {
+    _placeGrid = true;
+    c.goToday();
+  }
+
+  Key get _gridKey => ValueKey(
+    'grid-${c.view.name}-${isoDate(c.periodDays.first)}-$_placements',
+  );
+
+  void _openItem(Item item) => showCalendarItemSheet(
+    context,
+    controller: c,
+    itemId: item.id,
+    sourceRepository: widget.sourceRepository,
+    linkLauncher: widget.linkLauncher,
+  );
 
   @override
   void dispose() {
@@ -85,7 +129,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget _controls() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      CalendarViewRow(view: c.view, onView: c.setView, onToday: c.goToday),
+      CalendarViewRow(view: c.view, onView: c.setView, onToday: _today),
       const SizedBox(height: Tokens.relatedGap),
       CalendarPeriodBar(
         view: c.view,
@@ -149,6 +193,23 @@ class _CalendarScreenState extends State<CalendarScreen> {
         Padding(
           padding: const EdgeInsets.only(top: Tokens.relatedGap),
           child: _controls(),
+        ),
+      ),
+      Expanded(
+        child: Center(
+          child: SizedBox(
+            width: width,
+            child: c.view == CalendarView.day
+                ? CalendarDayView(
+                    controller: c,
+                    gutter: gutter,
+                    gridKey: _gridKey,
+                    initialOffset: _gridOffset,
+                    onScroll: (offset) => _gridOffset = offset,
+                    onItem: _openItem,
+                  )
+                : const SizedBox.shrink(),
+          ),
         ),
       ),
     ],
