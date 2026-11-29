@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../domain/calendar_period.dart';
 import '../domain/failure.dart';
 import '../domain/entry.dart';
 import '../domain/item.dart';
@@ -16,6 +17,7 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
   final ItemRepository _repository;
   final DateTime Function() _now;
   late DateTime month, selected;
+  CalendarView view = CalendarView.month;
   bool loading = false;
   String? error;
   bool _disposed = false;
@@ -25,12 +27,28 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
   static DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);
 
   /// The Monday on or before the first of the month.
-  DateTime get gridStart {
-    final first = DateTime(month.year, month.month);
-    return DateTime(first.year, first.month, first.day - (first.weekday - 1));
+  DateTime get gridStart => monthGridStart(month);
+
+  DateTime get now => _now();
+  DateTime get today => _day(_now());
+
+  /// The month view keeps its month while a dimmed day of another month is selected.
+  ({DateTime from, DateTime to}) get _range =>
+      periodRange(view, view == CalendarView.month ? month : selected);
+
+  /// The days the current view shows, from its first day.
+  List<DateTime> get periodDays {
+    final range = _range;
+    return [
+      for (
+        var d = range.from;
+        d.isBefore(range.to);
+        d = DateTime(d.year, d.month, d.day + 1)
+      )
+        d,
+    ];
   }
 
-  DateTime get today => _day(_now());
   List<Item> itemsOn(DateTime day) {
     final out = _items.where((i) => i.occursOn(day)).toList()
       ..sort((a, b) => a.placedAt!.compareTo(b.placedAt!));
@@ -76,9 +94,8 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
     error = null;
     notifyListeners();
     try {
-      final start = gridStart;
-      final end = DateTime(start.year, start.month, start.day + 42);
-      final items = await _repository.itemsBetween(start, end);
+      final range = _range;
+      final items = await _repository.itemsBetween(range.from, range.to);
       if (_disposed || request != _request) return;
       _items = items;
       error = null;
@@ -92,19 +109,29 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
     if (!_disposed) notifyListeners();
   }
 
-  Future<void> _moveMonth(DateTime to) {
-    month = DateTime(to.year, to.month);
-    selected = month;
+  Future<void> _show(DateTime day) {
+    selected = _day(day);
+    month = DateTime(day.year, day.month);
     return load();
   }
 
-  Future<void> next() => _moveMonth(DateTime(month.year, month.month + 1));
-  Future<void> previous() => _moveMonth(DateTime(month.year, month.month - 1));
-  Future<void> goToday() async {
-    final t = today;
-    month = DateTime(t.year, t.month);
-    selected = t;
-    await load();
+  Future<void> _step(int step) => _show(
+    stepSelected(view, view == CalendarView.month ? month : selected, step),
+  );
+
+  Future<void> next() => _step(1);
+  Future<void> previous() => _step(-1);
+  Future<void> goToday() => _show(today);
+
+  /// Switches the view and keeps the selected day.
+  Future<void> setView(CalendarView to) {
+    view = to;
+    return _show(selected);
+  }
+
+  Future<void> openDay(DateTime day) {
+    view = CalendarView.day;
+    return _show(day);
   }
 
   void select(DateTime day) {
