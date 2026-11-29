@@ -50,7 +50,7 @@ Month keeps its current behaviour: the whole page scrolls as one column (grid, t
 ### Time grid (Day and Week)
 
 - 60 px per hour, so 1 px per minute; the day is 1,440 px high. A 36 px hour column on the left shows `00:00` to `23:00` in 12 px Muted text, centred on each hour line. Hour lines use Line, 1 px. Week columns are separated by 1 px Line rules.
-- 8 px of space above `00:00` and below `24:00` keeps the first and last label whole.
+- 8 px of space above `00:00` keeps the first label whole; 44 px below `24:00` lets an item that starts after 23:16 keep its full 44 px block.
 - A timed item is a block from its start to its end (`start_at` to `end_at`). An item with a start and no end, or with only a deadline, gets a block from that time, labelled with its time (`Due 17:00` for a deadline). Every block is at least 44 px high (44 minutes); its top always matches the start.
 - A timed item that crosses midnight shows one block per day, clipped at 00:00 and 24:00. A timed item of 24 hours or more goes to the all-day area instead.
 - Overlap: blocks are grouped into clusters of items whose drawn extents overlap (start to start plus the drawn height). Each cluster is split into columns; an item takes the first column that is free at its start. Each block in a cluster is the column width divided by the number of columns in that cluster.
