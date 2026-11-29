@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:minder/application/chat_controller.dart';
 import 'package:minder/data/chat_api.dart';
 import 'package:minder/data/wire.dart';
+import 'package:minder/domain/capture.dart';
 import 'package:minder/ui/capture_view.dart';
 import 'package:minder/ui/tokens.dart';
 
@@ -53,7 +54,7 @@ void main() {
         ],
       });
       expect(capture.unverified, 2);
-      expect(capture.candidates.last.state, 'queued');
+      expect(capture.candidates.last.state, CandidateState.queued);
       expect(captureFromJson({'id': 'x', 'status': 'reviewed'}).unverified, 0);
     },
   );

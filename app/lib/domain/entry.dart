@@ -1,17 +1,64 @@
 import 'capture.dart';
+import 'item.dart';
+import 'wire_value.dart';
 
 /// The kinds of chat entry the server sends.
-abstract final class EntryKind {
-  static const user = 'user',
-      minder = 'minder',
-      preview = 'preview',
-      result = 'result',
-      error = 'error',
-      reminder = 'reminder',
-      question = 'question';
+enum EntryKind implements WireValue {
+  user('user'),
+  minder('minder'),
+  preview('preview'),
+  result('result'),
+  error('error'),
+  reminder('reminder'),
+  question('question'),
+  capture('capture');
+
+  const EntryKind(this.wire);
+  @override
+  final String wire;
 }
 
-enum ChangeState { pending, confirmed, discarded, failed }
+enum ChangeState implements WireValue {
+  pending('pending'),
+  confirmed('confirmed'),
+  discarded('discarded'),
+  failed('failed');
+
+  const ChangeState(this.wire);
+  @override
+  final String wire;
+}
+
+/// What a proposed change does.
+enum ChangeAction implements WireValue {
+  createItem('create_item'),
+  updateItem('update_item'),
+  completeItem('complete_item'),
+  cancelItem('cancel_item'),
+  deleteItem('delete_item'),
+  deleteCapture('delete_capture'),
+  createProfile('create_profile'),
+  updateProfile('update_profile');
+
+  const ChangeAction(this.wire);
+  @override
+  final String wire;
+
+  /// Creates or updates an item, so the preview can pick its colour.
+  bool get editsItem => this == createItem || this == updateItem;
+}
+
+/// What happened to one reminder firing, as far as its card cares.
+enum ReminderState {
+  active,
+
+  /// A newer firing of the same item replaced it.
+  superseded,
+  cancelled,
+
+  /// Done, snoozed or acknowledged.
+  handled,
+}
 
 /// One field of a proposed change. [oldValue] is empty for a new value.
 class FieldChange {
@@ -33,13 +80,19 @@ class Change {
     required this.fields,
     required this.state,
     this.undoId,
-    this.color = '',
+    this.color,
     this.reminderOffsets = const [],
     this.reminderChoices = const [],
     this.removedEntryIds = const [],
   });
 
-  final String id, action, itemTitle, color;
+  final String id, itemTitle;
+
+  /// Null for an action this client does not know.
+  final ChangeAction? action;
+
+  /// The proposed item colour, when the change creates or updates an item.
+  final ItemColor? color;
   final List<FieldChange> fields;
   final ChangeState state;
   final String? undoId;
@@ -55,8 +108,9 @@ class Change {
 class ReminderInfo {
   const ReminderInfo({required this.id, required this.state});
 
-  final String id, state;
-  bool get active => state == 'active';
+  final String id;
+  final ReminderState state;
+  bool get active => state == ReminderState.active;
 }
 
 class Entry {
@@ -74,7 +128,10 @@ class Entry {
     this.options = const [],
   });
 
-  final String id, kind, text;
+  final String id, text;
+
+  /// Null for a kind this client does not know.
+  final EntryKind? kind;
   final int cursor;
   final DateTime createdAt;
   final Capture? capture;

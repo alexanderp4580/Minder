@@ -84,7 +84,7 @@ void main() {
     final rows = previewRows(
       Change(
         id: 'p',
-        action: 'create_item',
+        action: ChangeAction.createItem,
         itemTitle: 'x',
         state: ChangeState.pending,
         fields: const [

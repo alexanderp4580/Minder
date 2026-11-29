@@ -7,6 +7,7 @@ import '../domain/chat_repository.dart';
 import '../domain/capture.dart';
 import '../domain/capture_repository.dart';
 import '../domain/entry.dart';
+import '../domain/item.dart';
 import '../domain/failure.dart';
 
 class ChatController extends ChangeNotifier {
@@ -34,7 +35,9 @@ class ChatController extends ChangeNotifier {
   bool get thinking =>
       waiting ||
       (_entries.isNotEmpty && _entries.last.kind == EntryKind.user) ||
-      _entries.any((e) => e.kind == 'capture' && e.capture?.processing == true);
+      _entries.any(
+        (e) => e.kind == EntryKind.capture && e.capture?.processing == true,
+      );
   bool waiting = false,
       loading = true,
       acting = false,
@@ -218,8 +221,7 @@ class ChatController extends ChangeNotifier {
   /// entry also preserves this state when history reloads before the agent replies.
   bool questionAnswered(Capture capture, {String? candidateId}) {
     final current = _currentCapture(capture);
-    if (current.revision > capture.revision ||
-        ['failed', 'reviewed', 'dismissed'].contains(current.status)) {
+    if (current.revision > capture.revision || current.status.closed) {
       return true;
     }
     if (_answeredQuestions.contains(_questionKey(capture, null)) ||
@@ -228,17 +230,12 @@ class ChatController extends ChangeNotifier {
     }
     if (candidateId != null &&
         current.candidates.any(
-          (c) =>
-              c.id == candidateId &&
-              (c.question.isEmpty ||
-                  !['needs-answer', 'pending'].contains(c.state)),
+          (c) => c.id == candidateId && (c.question.isEmpty || !c.state.open),
         )) {
       return true;
     }
     final open = capture.candidates.where(
-      (c) =>
-          c.question.isNotEmpty &&
-          (c.state == 'needs-answer' || c.state == 'pending'),
+      (c) => c.question.isNotEmpty && c.state.open,
     );
     if (open.length + capture.questions.length != 1) return false;
     for (final question in _entries) {
@@ -263,15 +260,11 @@ class ChatController extends ChangeNotifier {
           ..sort((a, b) => b.cursor.compareTo(a.cursor));
     for (final entry in questions) {
       final capture = _currentCapture(entry.capture!);
-      if (['failed', 'reviewed', 'dismissed'].contains(capture.status)) {
+      if (capture.status.closed) {
         continue;
       }
       final open = capture.candidates
-          .where(
-            (c) =>
-                c.question.isNotEmpty &&
-                (c.state == 'needs-answer' || c.state == 'pending'),
-          )
+          .where((c) => c.question.isNotEmpty && c.state.open)
           .toList();
       if (open.isNotEmpty || capture.questions.isNotEmpty) {
         return (
@@ -349,7 +342,7 @@ class ChatController extends ChangeNotifier {
     if (error != null) await sync();
   }
 
-  Future<void> setColor(String changeId, String color) =>
+  Future<void> setColor(String changeId, ItemColor color) =>
       _act(() => repository.setChangeColor(changeId, color));
   Future<void> undo(String undoId) => _act(() => repository.undo(undoId));
   Future<void> remind(String reminderId, ReminderAction action) =>

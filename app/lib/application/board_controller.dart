@@ -12,7 +12,7 @@ class BoardMove {
 
   /// The task as the server returned it after the move.
   final Item item;
-  final String from, to;
+  final ItemStatus from, to;
 }
 
 class BoardController extends ChangeNotifier implements ItemDeleter {
@@ -58,10 +58,14 @@ class BoardController extends ChangeNotifier implements ItemDeleter {
     _notify();
   }
 
-  Future<void> move(Item item, String status) =>
+  Future<void> move(Item item, ItemStatus status) =>
       _move(item, status, remember: true);
 
-  Future<void> _move(Item item, String status, {required bool remember}) async {
+  Future<void> _move(
+    Item item,
+    ItemStatus status, {
+    required bool remember,
+  }) async {
     if (_busy.contains(item.id)) return;
     _busy.add(item.id);
     error = null;

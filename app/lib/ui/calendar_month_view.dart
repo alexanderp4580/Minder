@@ -4,7 +4,7 @@ import '../application/calendar_controller.dart';
 import '../domain/capture_repository.dart';
 import '../domain/link_launcher.dart';
 import 'calendar_item_card.dart';
-import 'calendar_names.dart';
+import 'date_names.dart';
 import 'calendar_week.dart';
 import 'tokens.dart';
 

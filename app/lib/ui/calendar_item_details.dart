@@ -123,7 +123,7 @@ class CalendarItemDetails extends StatelessWidget {
           _row(
             trip
                 ? 'Departs'
-                : item.kind == 'task'
+                : item.kind == ItemKind.task
                 ? 'Scheduled'
                 : 'Starts',
             start,
@@ -132,7 +132,7 @@ class CalendarItemDetails extends StatelessWidget {
           _row(
             trip
                 ? 'Arrives'
-                : item.endDate != null && item.dateEnd == 'checkout'
+                : item.endDate != null && item.dateEnd == DateEnd.checkout
                 ? 'Checkout'
                 : 'Ends',
             end,
@@ -141,10 +141,12 @@ class CalendarItemDetails extends StatelessWidget {
           _row('Deadline', _when('', item.dueAt, item.dueDate, '')!),
         if (item.durationMinutes > 0)
           _row('Duration', Text(durationText(item.durationMinutes))),
-        if (item.kind.isNotEmpty) _row('Type', Text(kindLabel(item.kind))),
-        if (item.location.isNotEmpty && item.locationKind != 'address')
+        if (item.kind case final kind?) _row('Type', Text(kindLabel(kind))),
+        if (item.location.isNotEmpty &&
+            item.locationKind != LocationKind.address)
           _row('Location', Text(item.location)),
-        if (item.location.isNotEmpty && item.locationKind == 'address')
+        if (item.location.isNotEmpty &&
+            item.locationKind == LocationKind.address)
           _row(
             'Address',
             ContentAction(

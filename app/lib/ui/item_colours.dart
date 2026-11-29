@@ -3,24 +3,25 @@ import 'carbon_icon.dart';
 import 'package:flutter/material.dart';
 
 import '../domain/failure.dart';
+import '../domain/item.dart';
 import 'tokens.dart';
 
-const itemColours = <String, Color>{
-  'blue': Color(0xff3b86f0),
-  'teal': Color(0xff34d1bf),
-  'green': Color(0xff9be38a),
-  'amber': Color(0xffe9a020),
-  'lilac': Color(0xffc3b0ff),
-  'slate': Color(0xff6f879f),
+/// The brand guide's six label colours.
+Color itemColour(ItemColor value) => switch (value) {
+  ItemColor.blue => const Color(0xff3b86f0),
+  ItemColor.teal => const Color(0xff34d1bf),
+  ItemColor.green => const Color(0xff9be38a),
+  ItemColor.amber => const Color(0xffe9a020),
+  ItemColor.lilac => const Color(0xffc3b0ff),
+  ItemColor.slate => const Color(0xff6f879f),
 };
-Color itemColour(String value) => itemColours[value] ?? itemColours['slate']!;
-String colourName(String value) => itemColours.containsKey(value)
-    ? '${value[0].toUpperCase()}${value.substring(1)}'
-    : 'Slate';
+
+String colourName(ItemColor value) =>
+    '${value.name[0].toUpperCase()}${value.name.substring(1)}';
 
 class ItemColourValue extends StatelessWidget {
   const ItemColourValue({super.key, required this.value});
-  final String value;
+  final ItemColor value;
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
@@ -43,8 +44,10 @@ class ItemColourPicker extends StatelessWidget {
     required this.selected,
     required this.onChanged,
   });
-  final String selected;
-  final ValueChanged<String>? onChanged;
+
+  /// Null when the proposal carries no colour yet.
+  final ItemColor? selected;
+  final ValueChanged<ItemColor>? onChanged;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -55,13 +58,13 @@ class ItemColourPicker extends StatelessWidget {
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final c in itemColours.keys)
+          for (final c in ItemColor.values)
             SizedBox(
               width: width,
               child: Semantics(
                 selected: c == selected,
                 child: OutlinedButton(
-                  key: ValueKey('colour-$c'),
+                  key: ValueKey('colour-${c.wire}'),
                   onPressed: onChanged == null ? null : () => onChanged!(c),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -106,8 +109,8 @@ class ItemColourEditor extends StatefulWidget {
     required this.value,
     required this.onApply,
   });
-  final String value;
-  final Future<void> Function(String) onApply;
+  final ItemColor value;
+  final Future<void> Function(ItemColor) onApply;
   @override
   State<ItemColourEditor> createState() => _ItemColourEditorState();
 }
@@ -115,7 +118,7 @@ class ItemColourEditor extends StatefulWidget {
 class _ItemColourEditorState extends State<ItemColourEditor> {
   bool _open = false, _busy = false;
   String? _error;
-  late String _selected;
+  late ItemColor _selected;
   @override
   void initState() {
     super.initState();

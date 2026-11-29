@@ -16,10 +16,11 @@ import 'tokens.dart';
 /// Width from which the three columns sit side by side.
 const _wideBoard = 720.0;
 
-String _emptyText(String status) => switch (status) {
-  BoardStatus.open => 'Nothing to pick up. Add a task above or tell Minder.',
-  BoardStatus.inProgress => 'Nothing in progress.',
-  _ => 'Nothing done in the last 14 days.',
+String _emptyText(ItemStatus status) => switch (status) {
+  ItemStatus.open => 'Nothing to pick up. Add a task above or tell Minder.',
+  ItemStatus.inProgress => 'Nothing in progress.',
+  ItemStatus.done ||
+  ItemStatus.cancelled => 'Nothing done in the last 14 days.',
 };
 
 class BoardScreen extends StatefulWidget {
@@ -78,7 +79,7 @@ class _BoardScreenState extends State<BoardScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Moved to ${BoardStatus.label(move.to)}'),
+            content: Text('Moved to ${move.to.column}'),
             duration: const Duration(seconds: 6),
             action: SnackBarAction(label: 'Undo', onPressed: c.undoMove),
           ),
@@ -93,10 +94,10 @@ class _BoardScreenState extends State<BoardScreen> {
     _messenger.clearSnackBars();
   }
 
-  List<Item> _items(String status) => switch (status) {
-    BoardStatus.open => c.board.open,
-    BoardStatus.inProgress => c.board.inProgress,
-    _ => c.board.done,
+  List<Item> _items(ItemStatus status) => switch (status) {
+    ItemStatus.open => c.board.open,
+    ItemStatus.inProgress => c.board.inProgress,
+    ItemStatus.done || ItemStatus.cancelled => c.board.done,
   };
 
   Item _latest(Item item) {
@@ -153,10 +154,10 @@ class _BoardScreenState extends State<BoardScreen> {
     ),
   );
 
-  Widget _column(String status, {required bool header}) {
+  Widget _column(ItemStatus status, {required bool header}) {
     final items = _items(status);
     return Column(
-      key: ValueKey('column-$status'),
+      key: ValueKey('column-${status.wire}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (header)
@@ -165,7 +166,7 @@ class _BoardScreenState extends State<BoardScreen> {
             child: Row(
               children: [
                 Text(
-                  BoardStatus.label(status).toUpperCase(),
+                  status.column.toUpperCase(),
                   style: const TextStyle(
                     fontSize: 12,
                     letterSpacing: 1,
@@ -188,7 +189,7 @@ class _BoardScreenState extends State<BoardScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(bottom: Tokens.sectionGap),
               children: [
-                if (status == BoardStatus.open) _addField(),
+                if (status == ItemStatus.open) _addField(),
                 if (items.isEmpty && !c.loading)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -216,20 +217,20 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   Widget _tabs() =>
-      Row(children: [for (var n = 0; n < BoardStatus.all.length; n++) _tab(n)]);
+      Row(children: [for (var n = 0; n < boardStatuses.length; n++) _tab(n)]);
 
   Widget _tab(int n) {
-    final status = BoardStatus.all[n];
+    final status = boardStatuses[n];
     final selected = n == _index;
     return Expanded(
       child: Semantics(
         container: true,
         button: true,
         selected: selected,
-        label: '${BoardStatus.label(status)}, ${_items(status).length}',
+        label: '${status.column}, ${_items(status).length}',
         excludeSemantics: true,
         child: InkWell(
-          key: ValueKey('tab-$status'),
+          key: ValueKey('tab-${status.wire}'),
           onTap: () => _pages.animateToPage(
             n,
             duration: const Duration(milliseconds: 200),
@@ -250,7 +251,7 @@ class _BoardScreenState extends State<BoardScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    BoardStatus.label(status),
+                    status.column,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12,
@@ -353,7 +354,7 @@ class _BoardScreenState extends State<BoardScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        for (final status in BoardStatus.all)
+                                        for (final status in boardStatuses)
                                           Expanded(
                                             child: Padding(
                                               padding: const EdgeInsets.only(
@@ -372,7 +373,7 @@ class _BoardScreenState extends State<BoardScreen> {
                                       onPageChanged: (n) =>
                                           setState(() => _index = n),
                                       children: [
-                                        for (final status in BoardStatus.all)
+                                        for (final status in boardStatuses)
                                           _column(status, header: false),
                                       ],
                                     ),

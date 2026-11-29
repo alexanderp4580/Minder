@@ -47,7 +47,7 @@ void main() {
     await controller.answer(
       const Capture(
         id: 'source',
-        status: 'needs-answer',
+        status: CaptureStatus.needsAnswer,
         revision: 2,
         questions: [CaptureQuestion(text: 'What date?')],
       ),
@@ -99,7 +99,11 @@ void main() {
         ),
       );
       await show(
-        const Capture(id: 'source', status: 'ready-for-review', revision: 2),
+        const Capture(
+          id: 'source',
+          status: CaptureStatus.readyForReview,
+          revision: 2,
+        ),
       );
       expect(find.text('Review the proposals in chat.'), findsNothing);
       expect(
@@ -110,8 +114,14 @@ void main() {
       await tester.ensureVisible(find.text('Do nothing'));
       await tester.tap(find.text('Do nothing'));
       await tester.pumpAndSettle();
-      expect(chat.entries.single.capture!.status, 'reviewed');
-      await show(const Capture(id: 'source', status: 'reviewed', revision: 2));
+      expect(chat.entries.single.capture!.status, CaptureStatus.reviewed);
+      await show(
+        const Capture(
+          id: 'source',
+          status: CaptureStatus.reviewed,
+          revision: 2,
+        ),
+      );
       expect(find.text('Do nothing'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       chat.dispose();

@@ -98,11 +98,11 @@ void main() {
       expect(fill('Week'), Tokens.panel);
       expect(
         tester.getSemantics(find.text('Month')),
-        containsSemantics(isButton: true, isSelected: true, label: 'Month'),
+        isSemantics(isButton: true, isSelected: true, label: 'Month'),
       );
       expect(
         tester.getSemantics(find.text('Week')),
-        containsSemantics(isButton: true, isSelected: false, label: 'Week'),
+        isSemantics(isButton: true, isSelected: false, label: 'Week'),
       );
     });
 

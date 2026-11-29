@@ -26,7 +26,7 @@ class _Launcher implements LinkLauncher {
 Future<_Launcher> _show(
   WidgetTester tester,
   String text, {
-  String kind = EntryKind.minder,
+  EntryKind kind = EntryKind.minder,
 }) async {
   final launcher = _Launcher();
   final controller = ChatController(

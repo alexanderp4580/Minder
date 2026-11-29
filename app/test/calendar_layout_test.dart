@@ -6,8 +6,13 @@ import 'package:minder/domain/item.dart';
 DateTime at(int day, int hour, [int minute = 0]) =>
     DateTime(2026, 11, day, hour, minute);
 
-Item timed(String id, DateTime start, [DateTime? end]) =>
-    Item(id: id, title: id, status: 'open', startAt: start, endAt: end);
+Item timed(String id, DateTime start, [DateTime? end]) => Item(
+  id: id,
+  title: id,
+  status: ItemStatus.open,
+  startAt: start,
+  endAt: end,
+);
 
 void main() {
   final thursday = DateTime(2026, 11, 26);
@@ -46,7 +51,12 @@ void main() {
   test('date-only and day-long items are all day', () {
     expect(
       isAllDay(
-        Item(id: 'd', title: 'Trip', status: 'open', startDate: thursday),
+        Item(
+          id: 'd',
+          title: 'Trip',
+          status: ItemStatus.open,
+          startDate: thursday,
+        ),
       ),
       isTrue,
     );
@@ -83,7 +93,7 @@ void main() {
     final rent = Item(
       id: 'r',
       title: 'Pay rent',
-      status: 'open',
+      status: ItemStatus.open,
       dueAt: at(26, 17),
     );
     final [block] = layoutDay([rent], thursday);
@@ -92,7 +102,12 @@ void main() {
 
   test('all-day items and other days stay out of the day layout', () {
     final blocks = layoutDay([
-      Item(id: 'd', title: 'Trip', status: 'open', startDate: thursday),
+      Item(
+        id: 'd',
+        title: 'Trip',
+        status: ItemStatus.open,
+        startDate: thursday,
+      ),
       timed('tomorrow', at(27, 9), at(27, 10)),
     ], thursday);
     expect(blocks, isEmpty);
@@ -112,10 +127,10 @@ void main() {
     final trip = Item(
       id: 'trip',
       title: 'Trip',
-      status: 'open',
+      status: ItemStatus.open,
       startDate: DateTime(2026, 11, 21),
       endDate: DateTime(2026, 11, 24),
-      dateEnd: 'inclusive',
+      dateEnd: DateEnd.inclusive,
     );
     final dentist = timed('dentist', at(23, 9), at(23, 9, 30));
     final spans = assignLanes([dentist, trip], monday, 7);

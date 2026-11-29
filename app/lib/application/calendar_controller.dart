@@ -60,7 +60,7 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
   int countOn(DateTime day) => itemsOn(day).length;
   List<Item> get selectedItems => itemsOn(selected);
 
-  Future<void> changeColor(Item item, String color) async {
+  Future<void> changeColor(Item item, ItemColor color) async {
     final preview = await _repository.previewColor(item, color);
     try {
       await _repository.confirm(preview.change!.id);

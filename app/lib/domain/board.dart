@@ -12,15 +12,16 @@ class Board {
   bool get isEmpty => open.isEmpty && inProgress.isEmpty && done.isEmpty;
 }
 
-/// The statuses a board task can take, and the column names the owner reads.
-abstract final class BoardStatus {
-  static const open = 'open', inProgress = 'in_progress', done = 'done';
-  static const all = [open, inProgress, done];
-  static String label(String status) => switch (status) {
-    open => 'To pick up',
-    inProgress => 'In progress',
-    done => 'Done',
-    _ => status,
+/// The statuses a board task can take, in column order.
+const boardStatuses = [ItemStatus.open, ItemStatus.inProgress, ItemStatus.done];
+
+/// The column name the owner reads for a board status.
+extension BoardColumn on ItemStatus {
+  String get column => switch (this) {
+    ItemStatus.open => 'To pick up',
+    ItemStatus.inProgress => 'In progress',
+    ItemStatus.done => 'Done',
+    ItemStatus.cancelled => 'Cancelled',
   };
 }
 
@@ -31,5 +32,5 @@ abstract interface class BoardRepository implements ItemDeletion {
   Future<Item> addTask(String title);
 
   /// Moves [item] to [status]. The server checks the item's version.
-  Future<Item> moveTask(Item item, String status);
+  Future<Item> moveTask(Item item, ItemStatus status);
 }

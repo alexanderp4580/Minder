@@ -76,7 +76,7 @@ class _CaptureViewState extends State<CaptureView> {
         Item(
           id: 'proposal:${candidate.id}',
           title: candidate.title,
-          status: candidate.state,
+          status: ItemStatus.open,
           location: candidate.location,
         );
     return Column(
@@ -113,9 +113,12 @@ class _CaptureViewState extends State<CaptureView> {
                           [
                             candidateWhen(candidate),
                             if (!expanded) candidate.location,
-                            if (candidate.state == 'queued') 'Waiting',
-                            if (candidate.state == 'confirmed') 'Confirmed',
-                            if (candidate.state == 'discarded') 'Discarded',
+                            if (candidate.state == CandidateState.queued)
+                              'Waiting',
+                            if (candidate.state == CandidateState.confirmed)
+                              'Confirmed',
+                            if (candidate.state == CandidateState.discarded)
+                              'Discarded',
                           ].where((part) => part.isNotEmpty).join(' · '),
                           style: const TextStyle(
                             fontSize: 13,
@@ -142,9 +145,7 @@ class _CaptureViewState extends State<CaptureView> {
             launcher: widget.linkLauncher,
             showTiming: false,
           ),
-          if (candidate.question.isNotEmpty &&
-              (candidate.state == 'needs-answer' ||
-                  candidate.state == 'pending'))
+          if (candidate.question.isNotEmpty && candidate.state.open)
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: QuestionPrompt(
@@ -192,7 +193,7 @@ class _CaptureViewState extends State<CaptureView> {
     final noItems =
         !capture.processing &&
         capture.candidates.isEmpty &&
-        capture.status == 'ready-for-review';
+        capture.status == CaptureStatus.readyForReview;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -220,18 +221,19 @@ class _CaptureViewState extends State<CaptureView> {
           const SizedBox(height: 8),
           if (!noItems)
             Text(switch (capture.status) {
-              'received' => 'Received. Waiting to process.',
-              'processing' => 'Reading email and attachments…',
-              'needs-answer' =>
+              CaptureStatus.received => 'Received. Waiting to process.',
+              CaptureStatus.processing => 'Reading email and attachments…',
+              CaptureStatus.needsAnswer =>
                 capture.candidates.isEmpty
                     ? 'Some details need your answer.'
                     : 'Found in this ${capture.pasted ? 'text' : 'email'}. I have a few questions.',
-              'failed' =>
+              CaptureStatus.failed =>
                 capture.error.isEmpty
                     ? 'Processing failed. The original is available.'
                     : capture.error,
-              'reviewed' => 'Review complete.',
-              _ => 'Found in this ${capture.pasted ? 'text' : 'email'}:',
+              CaptureStatus.reviewed => 'Review complete.',
+              CaptureStatus.readyForReview =>
+                'Found in this ${capture.pasted ? 'text' : 'email'}:',
             }),
           if (noItems)
             const Padding(
@@ -257,7 +259,8 @@ class _CaptureViewState extends State<CaptureView> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(warning, style: const TextStyle(color: Tokens.muted)),
             ),
-          if (!capture.processing && capture.status != 'reviewed') ...[
+          if (!capture.processing &&
+              capture.status != CaptureStatus.reviewed) ...[
             if (capture.candidates.isEmpty) ...[
               const SizedBox(height: 12),
               const Text(
@@ -265,7 +268,7 @@ class _CaptureViewState extends State<CaptureView> {
                 style: TextStyle(color: Tokens.muted),
               ),
             ],
-            if (capture.status != 'failed')
+            if (capture.status != CaptureStatus.failed)
               OutlinedButton(
                 onPressed: controller.busy
                     ? null
@@ -284,7 +287,7 @@ class _CaptureViewState extends State<CaptureView> {
                     ),
               child: const Text('Continue with readable content'),
             ),
-          if (capture.status == 'failed')
+          if (capture.status == CaptureStatus.failed)
             OutlinedButton(
               onPressed: controller.busy
                   ? null

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:minder/domain/item.dart';
 import 'package:minder/data/board_api.dart';
 import 'package:minder/data/chat_api.dart';
 import 'package:minder/data/wire.dart';
@@ -72,7 +73,7 @@ void main() {
     addTearDown(api.close);
     final item = await BoardApi(api.request, api).addTask('Call plumber');
     expect(item.id, 'new');
-    expect(item.status, 'open');
+    expect(item.status, ItemStatus.open);
   });
 
   test('moveTask posts the version and new status', () async {
@@ -91,11 +92,11 @@ void main() {
       }),
     );
     addTearDown(api.close);
-    final moved = await BoardApi(
-      api.request,
-      api,
-    ).moveTask(itemFromJson(task('a b', 'open', version: 3)), 'in_progress');
-    expect(moved.status, 'in_progress');
+    final moved = await BoardApi(api.request, api).moveTask(
+      itemFromJson(task('a b', 'open', version: 3)),
+      ItemStatus.inProgress,
+    );
+    expect(moved.status, ItemStatus.inProgress);
     expect(moved.version, 4);
   });
 
@@ -120,7 +121,7 @@ void main() {
           BoardApi(
             api.request,
             api,
-          ).moveTask(itemFromJson(task('a', 'open')), 'done'),
+          ).moveTask(itemFromJson(task('a', 'open')), ItemStatus.done),
           throwsA(
             isA<RepositoryFailure>()
                 .having((e) => e.message, 'message', reply.$2)

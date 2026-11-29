@@ -17,5 +17,5 @@ abstract interface class ItemRepository implements ItemDeletion {
   /// Items placed in [from, to).
   Future<List<Item>> itemsBetween(DateTime from, DateTime to);
 
-  Future<Entry> previewColor(Item item, String color);
+  Future<Entry> previewColor(Item item, ItemColor color);
 }

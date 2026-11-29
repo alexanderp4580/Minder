@@ -59,12 +59,13 @@ class EntryView extends StatelessWidget {
                       top: const BorderSide(color: Tokens.edge),
                       right: const BorderSide(color: Tokens.edge),
                       bottom: const BorderSide(color: Tokens.edge),
-                      left: BorderSide(
-                        color: entry.change?.color.isNotEmpty == true
-                            ? itemColour(entry.change!.color)
-                            : Tokens.edge,
-                        width: entry.change?.color.isNotEmpty == true ? 3 : 1,
-                      ),
+                      left: switch (entry.change?.color) {
+                        final color? => BorderSide(
+                          color: itemColour(color),
+                          width: 3,
+                        ),
+                        null => const BorderSide(color: Tokens.edge),
+                      },
                     ),
                   )
                 : null,
@@ -134,9 +135,9 @@ class EntryView extends StatelessWidget {
   }
 
   String _handled(ReminderInfo r) => switch (r.state) {
-    'superseded' => 'See the latest reminder.',
-    'cancelled' => 'Reminder cancelled.',
-    _ => 'Reminder handled.',
+    ReminderState.superseded => 'See the latest reminder.',
+    ReminderState.cancelled => 'Reminder cancelled.',
+    ReminderState.active || ReminderState.handled => 'Reminder handled.',
   };
 }
 
@@ -219,7 +220,7 @@ class _Preview extends StatelessWidget {
                   ],
                 ),
         ),
-      if ((change.action == 'create_item' || change.action == 'update_item') &&
+      if ((change.action?.editsItem ?? false) &&
           change.state == ChangeState.pending) ...[
         if (!change.fields.any((f) => f.name == 'color'))
           const Text('Colour', style: _muted),

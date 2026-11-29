@@ -1,3 +1,64 @@
+import 'wire_value.dart';
+
+/// Where an item is in its life.
+enum ItemStatus implements WireValue {
+  open('open'),
+  inProgress('in_progress'),
+  done('done'),
+  cancelled('cancelled');
+
+  const ItemStatus(this.wire);
+  @override
+  final String wire;
+
+  bool get finished => this == done || this == cancelled;
+}
+
+/// What an item is. Older items have none and count as tasks.
+enum ItemKind implements WireValue {
+  task('task'),
+  event('event'),
+  reminder('reminder');
+
+  const ItemKind(this.wire);
+  @override
+  final String wire;
+}
+
+/// One of the six label colours.
+enum ItemColor implements WireValue {
+  blue('blue'),
+  teal('teal'),
+  green('green'),
+  amber('amber'),
+  lilac('lilac'),
+  slate('slate');
+
+  const ItemColor(this.wire);
+  @override
+  final String wire;
+}
+
+/// Whether a location is a street address (opens Maps) or a plain label such as Home.
+enum LocationKind implements WireValue {
+  address('address'),
+  label('label');
+
+  const LocationKind(this.wire);
+  @override
+  final String wire;
+}
+
+/// Whether a date-only range includes its end date. None keeps the older exclusive end.
+enum DateEnd implements WireValue {
+  inclusive('inclusive'),
+  checkout('checkout');
+
+  const DateEnd(this.wire);
+  @override
+  final String wire;
+}
+
 class Detail {
   const Detail({required this.label, required this.value});
   final String label, value;
@@ -25,9 +86,9 @@ class Item {
     this.priority = 0,
     this.version = 0,
     this.location = '',
-    this.locationKind = '',
-    this.color = 'slate',
-    this.dateEnd = '',
+    this.locationKind,
+    this.color = ItemColor.slate,
+    this.dateEnd,
     this.phone = '',
     this.email = '',
     this.website = '',
@@ -35,13 +96,17 @@ class Item {
     this.details = const [],
     this.list = '',
     this.repeat = '',
-    this.kind = '',
+    this.kind,
     this.notes = '',
     this.reminderOffsets = const [],
   });
-  final String id, title, status, location, list, repeat, kind, notes;
+  final String id, title, location, list, repeat, notes;
+  final ItemStatus status;
+  final ItemKind? kind;
   final String phone, email, website, bookingReference;
-  final String color, locationKind, dateEnd;
+  final ItemColor color;
+  final LocationKind? locationKind;
+  final DateEnd? dateEnd;
   final List<Detail> details;
 
   /// Minutes before the start or deadline at which a reminder fires.
@@ -60,7 +125,7 @@ class Item {
         high = DateTime(day.year, day.month, day.day + 1);
     final end = endDate == null
         ? endAt
-        : dateEnd == 'inclusive'
+        : dateEnd == DateEnd.inclusive
         ? DateTime(endDate!.year, endDate!.month, endDate!.day + 1)
         : endDate;
     return end == null
@@ -68,5 +133,5 @@ class Item {
         : begin.isBefore(high) && end.isAfter(low);
   }
 
-  bool get done => status == 'done' || status == 'cancelled';
+  bool get done => status.finished;
 }

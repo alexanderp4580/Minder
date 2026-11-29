@@ -12,7 +12,7 @@ Future<void> showBoardTaskSheet(
   BuildContext context, {
   required Item item,
   required LinkLauncher? launcher,
-  required ValueChanged<String> onMove,
+  required ValueChanged<ItemStatus> onMove,
   required VoidCallback onDelete,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -59,7 +59,7 @@ Future<void> showBoardTaskSheet(
             ),
             const SizedBox(height: 4),
             Text(
-              BoardStatus.label(item.status),
+              item.status.column,
               style: const TextStyle(color: Tokens.muted, fontSize: 12),
             ),
             if (item.list.isNotEmpty)
@@ -80,15 +80,15 @@ Future<void> showBoardTaskSheet(
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final status in BoardStatus.all)
+                for (final status in boardStatuses)
                   if (status != item.status)
                     OutlinedButton(
-                      key: ValueKey('sheet-move-$status'),
+                      key: ValueKey('sheet-move-${status.wire}'),
                       onPressed: () {
                         Navigator.of(sheet).pop();
                         onMove(status);
                       },
-                      child: Text('Move to ${BoardStatus.label(status)}'),
+                      child: Text('Move to ${status.column}'),
                     ),
               ],
             ),

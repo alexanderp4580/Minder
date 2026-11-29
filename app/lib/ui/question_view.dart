@@ -30,9 +30,7 @@ class QuestionView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final candidate in capture.candidates)
-          if (candidate.question.isNotEmpty &&
-              (candidate.state == 'needs-answer' ||
-                  candidate.state == 'pending'))
+          if (candidate.question.isNotEmpty && candidate.state.open)
             _ask(candidate.question, candidate.options, candidate.id),
         for (final question in capture.questions)
           _ask(question.text, question.options, null),

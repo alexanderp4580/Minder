@@ -19,7 +19,7 @@ class EmptyItems extends Fake implements ItemRepository {
 
 class Repo implements ChatRepository {
   @override
-  Future<Entry> setChangeColor(String id, String color) async => saved.first;
+  Future<Entry> setChangeColor(String id, ItemColor color) async => saved.first;
   Repo(this.saved);
   final List<Entry> saved;
   @override
@@ -186,11 +186,13 @@ void main() {
       final lastWeek = tester.getRect(
         find.byKey(const ValueKey('day-2026-12-06')),
       );
+      final agenda = tester.getRect(find.text('Thursday, 12 Nov'));
+      expect(agenda.top - lastWeek.bottom, greaterThanOrEqualTo(32));
       final today = tester.getRect(
         find.widgetWithText(OutlinedButton, 'Today'),
       );
-      expect(today.top - lastWeek.bottom, greaterThanOrEqualTo(32));
       expect(today.height, greaterThanOrEqualTo(44));
+      expect(today.bottom, lessThan(tester.getRect(find.text('November')).top));
       expect(find.text('November'), findsOneWidget);
       expect(find.text('2026'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());

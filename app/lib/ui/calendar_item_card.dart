@@ -68,10 +68,10 @@ class _CalendarItemCardState extends State<CalendarItemCard> {
       if (!expanded && trip && item.endLocal.isNotEmpty)
         'Arrives ${item.endLocal.replaceFirst('T', ' ')} ${item.endTimezone}',
       if (item.endDate != null)
-        '${item.dateEnd == 'checkout' ? 'Checkout' : 'Ends'} ${item.endDate!.year}-${item.endDate!.month.toString().padLeft(2, '0')}-${item.endDate!.day.toString().padLeft(2, '0')}',
+        '${item.dateEnd == DateEnd.checkout ? 'Checkout' : 'Ends'} ${isoDate(item.endDate!)}',
       if (!expanded && item.durationMinutes > 0)
         _duration(item.durationMinutes),
-      if (item.status == 'in_progress') 'In progress',
+      if (item.status == ItemStatus.inProgress) 'In progress',
       if (item.priority > 0) 'P${item.priority}',
       if (!expanded && item.location.isNotEmpty) item.location,
       if (item.list.isNotEmpty) item.list,

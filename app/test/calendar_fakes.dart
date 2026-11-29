@@ -85,7 +85,7 @@ Item appointment({
 
 class FakeItems implements ItemRepository {
   @override
-  Future<Entry> previewColor(Item item, String color) async =>
+  Future<Entry> previewColor(Item item, ItemColor color) async =>
       throw UnimplementedError();
   final requests = <(DateTime, DateTime)>[];
   final confirmed = <String>[], discarded = <String>[];

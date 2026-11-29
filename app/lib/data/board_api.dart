@@ -22,11 +22,11 @@ class BoardApi implements BoardRepository {
   );
 
   @override
-  Future<Item> moveTask(Item item, String status) async => itemFromJson(
+  Future<Item> moveTask(Item item, ItemStatus status) async => itemFromJson(
     await _request(
       'POST',
       '/v1/items/${Uri.encodeComponent(item.id)}/status',
-      body: {'expected_version': item.version, 'status': status},
+      body: {'expected_version': item.version, 'status': status.wire},
     ) as Map<String, dynamic>,
   );
 

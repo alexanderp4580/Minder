@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 
-import '../domain/board.dart';
 import '../domain/item.dart';
 import 'format.dart';
 import 'item_colours.dart';
 import 'tokens.dart';
 
 /// The column a task moves to when its card button is pressed, and that button's label.
-({String to, String label}) forwardMove(String status) => switch (status) {
-  BoardStatus.open => (to: BoardStatus.inProgress, label: 'Start'),
-  BoardStatus.inProgress => (to: BoardStatus.done, label: 'Done'),
-  _ => (to: BoardStatus.open, label: 'Reopen'),
-};
+({ItemStatus to, String label}) forwardMove(ItemStatus status) =>
+    switch (status) {
+      ItemStatus.open => (to: ItemStatus.inProgress, label: 'Start'),
+      ItemStatus.inProgress => (to: ItemStatus.done, label: 'Done'),
+      ItemStatus.done ||
+      ItemStatus.cancelled => (to: ItemStatus.open, label: 'Reopen'),
+    };
 
 /// One task on the board: a colour stripe, the title, a few facts and one forward button.
 class BoardTaskCard extends StatelessWidget {
@@ -25,11 +26,11 @@ class BoardTaskCard extends StatelessWidget {
   final Item item;
   final bool busy;
   final VoidCallback onOpen;
-  final ValueChanged<String> onMove;
+  final ValueChanged<ItemStatus> onMove;
 
   @override
   Widget build(BuildContext context) {
-    final done = item.status == BoardStatus.done;
+    final done = item.status == ItemStatus.done;
     final move = forwardMove(item.status);
     final facts = <Widget>[
       if (item.priority > 0) Text('Priority ${item.priority}'),

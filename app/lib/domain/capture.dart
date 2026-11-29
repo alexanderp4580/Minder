@@ -1,13 +1,57 @@
-import 'item.dart';
-
 import 'dart:typed_data';
+
+import 'item.dart';
+import 'wire_value.dart';
+
+/// The life of a source review.
+enum CaptureStatus implements WireValue {
+  received('received'),
+  processing('processing'),
+  readyForReview('ready-for-review'),
+  needsAnswer('needs-answer'),
+  reviewed('reviewed'),
+  failed('failed');
+
+  const CaptureStatus(this.wire);
+  @override
+  final String wire;
+
+  /// The review is over: it failed or the owner finished it.
+  bool get closed => this == failed || this == reviewed;
+}
+
+/// The life of one proposed item in a review. Superseded candidates never reach the client.
+enum CandidateState implements WireValue {
+  queued('queued'),
+  pending('pending'),
+  needsAnswer('needs-answer'),
+  confirmed('confirmed'),
+  discarded('discarded');
+
+  const CandidateState(this.wire);
+  @override
+  final String wire;
+
+  /// Still waiting for the owner: a question or a preview.
+  bool get open => this == pending || this == needsAnswer;
+}
+
+/// Where reviewed material came from.
+enum SourceKind implements WireValue {
+  email('email'),
+  chat('chat');
+
+  const SourceKind(this.wire);
+  @override
+  final String wire;
+}
 
 class Capture {
   const Capture({
     required this.id,
     required this.status,
     required this.revision,
-    this.kind = '',
+    this.kind = SourceKind.email,
     this.sender = '',
     this.subject = '',
     this.error = '',
@@ -19,7 +63,9 @@ class Capture {
     this.attachments = const [],
     this.candidates = const [],
   });
-  final String id, status, kind, sender, subject, error;
+  final String id, sender, subject, error;
+  final CaptureStatus status;
+  final SourceKind kind;
   final int revision;
 
   /// Appointments the assistant dropped because the email did not back them up.
@@ -32,8 +78,9 @@ class Capture {
 
   /// A review of text the owner pasted into chat. Cards stored before the field existed
   /// have no kind and are forwarded emails.
-  bool get pasted => kind == 'chat';
-  bool get processing => status == 'received' || status == 'processing';
+  bool get pasted => kind == SourceKind.chat;
+  bool get processing =>
+      status == CaptureStatus.received || status == CaptureStatus.processing;
   bool get needsCoverageReview => coverage.isNotEmpty && !coverageAcknowledged;
 }
 
@@ -75,7 +122,8 @@ class CaptureCandidate {
     this.evidence = const [],
     this.details,
   });
-  final String id, state, title, changeId, question;
+  final String id, title, changeId, question;
+  final CandidateState state;
   final String startAt, startDate, dueAt, dueDate, location;
   final List<String> options, evidence;
   final Item? details;

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minder/domain/item.dart';
 import 'package:minder/application/chat_controller.dart';
 import 'package:minder/data/wire.dart';
 import 'package:minder/domain/chat_repository.dart';
@@ -42,7 +43,7 @@ Map<String, dynamic> preview({String state = 'pending', String? undo}) => {
 
 class FakeRepository implements ChatRepository {
   @override
-  Future<Entry> setChangeColor(String changeId, String color) async =>
+  Future<Entry> setChangeColor(String changeId, ItemColor color) async =>
       entry('p', 6, 'preview', change: preview());
   final events = StreamController<Entry>.broadcast();
   final saved = <Entry>[];
@@ -162,7 +163,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(c.waiting, isFalse);
     await c.confirm('p');
-    expect(c.entries.last.kind, 'result');
+    expect(c.entries.last.kind, EntryKind.result);
     await c.undo('audit');
     expect(c.entries.last.text, 'Undone: Call plumber.');
     c.dispose();

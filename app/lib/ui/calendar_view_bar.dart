@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/calendar_period.dart';
-import 'calendar_names.dart';
+import 'date_names.dart';
 import 'carbon_icon.dart';
 import 'tokens.dart';
 

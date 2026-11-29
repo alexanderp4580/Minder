@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minder/domain/item.dart';
 import 'package:minder/application/chat_controller.dart';
 import 'package:minder/domain/chat_repository.dart';
 import 'package:minder/domain/entry.dart';
@@ -22,7 +23,7 @@ class RecordingRepository extends Fake implements ChatRepository {
     return _entry(
       Change(
         id: 'p',
-        action: 'create_item',
+        action: ChangeAction.createItem,
         itemTitle: 'Fitting',
         fields: const [],
         state: ChangeState.pending,
@@ -51,7 +52,7 @@ Change _change(
   List<int> choices = const [],
 }) => Change(
   id: 'p',
-  action: 'create_item',
+  action: ChangeAction.createItem,
   itemTitle: 'Fitting',
   fields: fields,
   state: state,
@@ -162,7 +163,7 @@ void main() {
         tester,
         const Change(
           id: 'c',
-          action: 'create_item',
+          action: ChangeAction.createItem,
           itemTitle: 'Appointment',
           fields: [],
           state: ChangeState.confirmed,
@@ -212,9 +213,9 @@ void main() {
     expect(offsetLabel(120), '2 hours');
     expect(offsetLabel(2880), '2 days');
     expect(offsetLabel(10080), '1 week');
-    expect(kindLabel('event'), 'Event');
-    expect(kindLabel('task'), 'Task');
-    expect(kindLabel('reminder'), 'Reminder');
+    expect(kindLabel(ItemKind.event), 'Event');
+    expect(kindLabel(ItemKind.task), 'Task');
+    expect(kindLabel(ItemKind.reminder), 'Reminder');
     expect(noteLines('- Bring glasses\n* Ref: AB12\n\nplain line'), [
       'Bring glasses',
       'Ref: AB12',
@@ -377,7 +378,7 @@ void main() {
   test('a delete preview reads as plain rows', () {
     final change = Change(
       id: 'd',
-      action: 'delete_item',
+      action: ChangeAction.deleteItem,
       itemTitle: 'Dentist',
       fields: [
         _f('item', 'Deleted', 'Dentist'),
@@ -390,7 +391,7 @@ void main() {
       ],
       state: ChangeState.pending,
     );
-    expect(actionLabel('delete_item'), 'DELETE ITEM');
+    expect(actionLabel(ChangeAction.deleteItem), 'DELETE ITEM');
     expect(previewRows(change).map((r) => r.label), [
       'Item',
       'Reminders',

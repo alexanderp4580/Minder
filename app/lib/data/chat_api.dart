@@ -134,20 +134,20 @@ class ChatApi
     ) as Map<String, dynamic>,
   );
   @override
-  Future<Entry> previewColor(Item item, String color) async => entryFromJson(
+  Future<Entry> previewColor(Item item, ItemColor color) async => entryFromJson(
     await _request(
       'POST',
       '/v1/items/${Uri.encodeComponent(item.id)}/color',
-      body: {'expected_version': item.version, 'color': color},
+      body: {'expected_version': item.version, 'color': color.wire},
     ) as Map<String, dynamic>,
   );
   @override
-  Future<Entry> setChangeColor(String changeId, String color) async =>
+  Future<Entry> setChangeColor(String changeId, ItemColor color) async =>
       entryFromJson(
         await _request(
           'POST',
           '/v1/changes/${Uri.encodeComponent(changeId)}/color',
-          body: {'color': color},
+          body: {'color': color.wire},
         ) as Map<String, dynamic>,
       );
   Future<Entry> _post(String route) async =>

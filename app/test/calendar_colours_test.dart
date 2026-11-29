@@ -37,9 +37,9 @@ void main() {
           home: Scaffold(
             body: SingleChildScrollView(
               child: ItemColourEditor(
-                value: 'blue',
+                value: ItemColor.blue,
                 onApply: (v) async {
-                  calls.add(v);
+                  calls.add(v.wire);
                   throw Exception('offline');
                 },
               ),

@@ -57,13 +57,13 @@ class ReviewRepository extends FakeRepository implements CaptureRepository {
 
 const _openReview = Capture(
   id: 'source',
-  status: 'needs-answer',
+  status: CaptureStatus.needsAnswer,
   revision: 3,
   subject: 'Checkups',
   candidates: [
     CaptureCandidate(
       id: 'a',
-      state: 'needs-answer',
+      state: CandidateState.needsAnswer,
       title: 'Dentist',
       question: 'How long will it take?',
       options: ['30 minutes', '1 hour'],
@@ -237,11 +237,15 @@ void main() {
     testWidgets('pasted text is not called an email', (tester) async {
       const pasted = Capture(
         id: 'chat',
-        kind: 'chat',
-        status: 'needs-answer',
+        kind: SourceKind.chat,
+        status: CaptureStatus.needsAnswer,
         revision: 1,
         candidates: [
-          CaptureCandidate(id: 'a', state: 'pending', title: 'Dentist'),
+          CaptureCandidate(
+            id: 'a',
+            state: CandidateState.pending,
+            title: 'Dentist',
+          ),
         ],
       );
       await pump(tester, pasted);

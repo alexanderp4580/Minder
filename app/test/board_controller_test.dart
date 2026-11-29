@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minder/domain/item.dart';
 import 'package:minder/application/board_controller.dart';
 import 'package:minder/domain/failure.dart';
 
@@ -46,20 +47,20 @@ void main() {
 
   test('a move reloads the board and remembers it for Undo', () async {
     await c.load();
-    await c.move(c.board.open.single, 'in_progress');
+    await c.move(c.board.open.single, ItemStatus.inProgress);
     expect(c.board.open, isEmpty);
     expect(c.board.inProgress.map((i) => i.id), containsAll(['a', 'b']));
     expect(c.lastMove, isNotNull);
-    expect(c.lastMove!.to, 'in_progress');
-    expect(c.lastMove!.from, 'open');
+    expect(c.lastMove!.to, ItemStatus.inProgress);
+    expect(c.lastMove!.from, ItemStatus.open);
     expect(c.busy, isEmpty);
   });
 
   test('Undo moves the task back using the new version', () async {
     await c.load();
-    await c.move(c.board.open.single, 'done');
+    await c.move(c.board.open.single, ItemStatus.done);
     await c.undoMove();
-    expect(repo.items.firstWhere((i) => i.id == 'a').status, 'open');
+    expect(repo.items.firstWhere((i) => i.id == 'a').status, ItemStatus.open);
     expect(repo.calls, contains('move a open v2'));
     expect(c.lastMove, isNull);
   });
@@ -70,9 +71,9 @@ void main() {
       await c.load();
       repo.gate = Completer<void>();
       final item = c.board.open.single;
-      final first = c.move(item, 'in_progress');
+      final first = c.move(item, ItemStatus.inProgress);
       expect(c.busy, {'a'});
-      await c.move(item, 'done');
+      await c.move(item, ItemStatus.done);
       repo.gate!.complete();
       await first;
       expect(repo.calls.where((x) => x.startsWith('move')).length, 1);
@@ -84,7 +85,7 @@ void main() {
     await c.load();
     final stale = c.board.open.single;
     repo.items[0] = task('a', 'in_progress', version: 2);
-    await c.move(stale, 'done');
+    await c.move(stale, ItemStatus.done);
     expect(c.error, 'This task changed. The board is updated.');
     expect(c.board.inProgress.map((i) => i.id), contains('a'));
     expect(c.lastMove, isNull);
@@ -96,7 +97,7 @@ void main() {
     repo.boardGate = gate;
     final slow = c.load();
     await Future<void>.delayed(Duration.zero);
-    await c.move(c.board.open.single, 'in_progress');
+    await c.move(c.board.open.single, ItemStatus.inProgress);
     gate.complete();
     await slow;
     expect(c.board.open, isEmpty);
@@ -109,14 +110,14 @@ void main() {
       await c.load();
       var before = repo.loads;
       repo.failNext = const RepositoryFailure('This task is on the calendar.');
-      await c.move(c.board.open.single, 'done');
+      await c.move(c.board.open.single, ItemStatus.done);
       expect(repo.loads, before + 1);
       before = repo.loads;
       repo.failNext = const RepositoryFailure(
         'Check your connection. Then try again.',
         transport: true,
       );
-      await c.move(c.board.open.single, 'done');
+      await c.move(c.board.open.single, ItemStatus.done);
       expect(repo.loads, before);
     },
   );
@@ -124,7 +125,7 @@ void main() {
   test('another failure keeps the board and shows its message', () async {
     await c.load();
     repo.failNext = const RepositoryFailure('This task is on the calendar.');
-    await c.move(c.board.open.single, 'done');
+    await c.move(c.board.open.single, ItemStatus.done);
     expect(c.error, 'This task is on the calendar.');
     expect(c.board.open, hasLength(1));
   });
@@ -162,7 +163,7 @@ void main() {
     final late = BoardController(repo);
     repo.gate = Completer<void>();
     await late.load();
-    final f = late.move(late.board.open.single, 'done');
+    final f = late.move(late.board.open.single, ItemStatus.done);
     late.dispose();
     repo.gate!.complete();
     await f;

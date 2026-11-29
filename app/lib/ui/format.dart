@@ -1,46 +1,36 @@
 import '../domain/capture.dart';
 import '../domain/booking_details.dart';
 import '../domain/entry.dart';
-
-const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+import '../domain/item.dart';
+import '../domain/wire_value.dart';
+import 'date_names.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
+
+/// A date as 2026-11-27.
+String isoDate(DateTime t) => '${t.year}-${_two(t.month)}-${_two(t.day)}';
 
 /// 24-hour time, as in the mockups: 07:30.
 String clock(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
 
 /// A date and time as the mockups show them: Fri 13 Nov 09:00.
 String dateTime(DateTime t) =>
-    '${_days[t.weekday - 1]} ${t.day} ${_months[t.month - 1]} ${clock(t)}';
+    '${shortDay(t)} ${t.day} ${shortMonth(t.month)} ${clock(t)}';
 
 /// The model cost of a reply. Amounts under a hundredth of a cent show as a bound.
 String cost(double eur) =>
     eur < 0.0001 ? '<€0.0001' : '€${eur.toStringAsFixed(4)}';
 
 /// The heading of a preview card.
-String actionLabel(String action) => switch (action) {
-  'create_item' => 'CREATE ITEM',
-  'delete_capture' => 'DELETE EMAIL SOURCE',
-  'cancel_item' => 'CANCEL ITEM',
-  'delete_item' => 'DELETE ITEM',
-  'complete_item' => 'COMPLETE ITEM',
-  'create_profile' => 'ADD PROFILE',
-  'update_profile' => 'CHANGE PROFILE',
-  _ => 'CHANGE ITEM',
+String actionLabel(ChangeAction? action) => switch (action) {
+  ChangeAction.createItem => 'CREATE ITEM',
+  ChangeAction.deleteCapture => 'DELETE EMAIL SOURCE',
+  ChangeAction.cancelItem => 'CANCEL ITEM',
+  ChangeAction.deleteItem => 'DELETE ITEM',
+  ChangeAction.completeItem => 'COMPLETE ITEM',
+  ChangeAction.createProfile => 'ADD PROFILE',
+  ChangeAction.updateProfile => 'CHANGE PROFILE',
+  ChangeAction.updateItem || null => 'CHANGE ITEM',
 };
 
 /// The name of a changed field, as the preview shows it.
@@ -123,11 +113,10 @@ String offsetLabel(int minutes) {
   return durationText(minutes);
 }
 
-String kindLabel(String kind) => switch (kind) {
-  'event' => 'Event',
-  'task' => 'Task',
-  'reminder' => 'Reminder',
-  _ => kind,
+String kindLabel(ItemKind kind) => switch (kind) {
+  ItemKind.event => 'Event',
+  ItemKind.task => 'Task',
+  ItemKind.reminder => 'Reminder',
 };
 
 /// Notes as lines without their list markers; the screens show them as a Markdown list.
@@ -190,7 +179,8 @@ List<PreviewRow> previewRows(Change change) {
       case 'start_timezone' when hasStart:
       case 'end_timezone' when hasEnd:
       case 'timezone' when hasTime:
-      case 'status' when f.oldValue.isEmpty && f.newValue == 'open':
+      case 'status'
+          when f.oldValue.isEmpty && f.newValue == ItemStatus.open.wire:
       case 'date_end':
       case 'location_kind':
       case 'reminders' when change.reminderChoices.isNotEmpty:
@@ -203,7 +193,8 @@ List<PreviewRow> previewRows(Change change) {
           final minutes = int.tryParse(raw);
           return minutes == null ? raw : durationText(minutes);
         case 'kind':
-          return kindLabel(raw);
+          final kind = fromWire(ItemKind.values, raw);
+          return kind == null ? raw : kindLabel(kind);
         case 'color':
           return raw[0].toUpperCase() + raw.substring(1);
         case 'phone':
@@ -246,11 +237,16 @@ List<PreviewRow> previewRows(Change change) {
     }
     rows.add(
       PreviewRow(
-        ['start_at', 'start_date'].contains(f.name) && value('kind') == 'task'
+        ['start_at', 'start_date'].contains(f.name) &&
+                fromWire(ItemKind.values, value('kind')) == ItemKind.task
             ? 'Scheduled'
-            : f.name == 'location' && value('location_kind') == 'address'
+            : f.name == 'location' &&
+                  fromWire(LocationKind.values, value('location_kind')) ==
+                      LocationKind.address
             ? 'Address'
-            : f.name == 'end_date' && value('date_end') == 'checkout'
+            : f.name == 'end_date' &&
+                  fromWire(DateEnd.values, value('date_end')) ==
+                      DateEnd.checkout
             ? 'Checkout'
             : fieldLabel(f.name),
         oldValue: show(f.oldValue),

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../domain/calendar_layout.dart';
 import '../domain/item.dart';
 import 'tokens.dart';
+import 'date_names.dart';
+import 'format.dart';
 import 'item_colours.dart';
 
 /// A full week owns event lanes so a bar can cross day columns without gaps.
@@ -118,12 +120,10 @@ class CalendarWeek extends StatelessWidget {
       button: true,
       selected: active,
       label:
-          '${const ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][day.month - 1]} ${day.day}, $count ${count == 1 ? 'item' : 'items'}${names.isEmpty ? '' : ', $names'}',
+          '${shortMonth(day.month).toUpperCase()} ${day.day}, $count ${count == 1 ? 'item' : 'items'}${names.isEmpty ? '' : ', $names'}',
       excludeSemantics: true,
       child: InkWell(
-        key: ValueKey(
-          'day-${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
-        ),
+        key: ValueKey('day-${isoDate(day)}'),
         onTap: () => onSelect(day),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         child: SizedBox(

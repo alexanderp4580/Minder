@@ -16,7 +16,7 @@ import 'package:minder/ui/tokens.dart';
 
 const _fitting = CaptureCandidate(
   id: 'a',
-  state: 'needs-answer',
+  state: CandidateState.needsAnswer,
   title: 'Fitting',
   startAt: '2026-11-20T14:30:00+01:00',
   location: 'Kinkerstraat 123, Amsterdam',
@@ -25,7 +25,7 @@ const _fitting = CaptureCandidate(
 );
 const _open = Capture(
   id: 'source',
-  status: 'needs-answer',
+  status: CaptureStatus.needsAnswer,
   revision: 3,
   subject: 'Fwd: Fitting',
   candidates: [_fitting],
@@ -179,12 +179,12 @@ void main() {
     (tester) async {
       final capture = Capture(
         id: 'source',
-        status: 'needs-answer',
+        status: CaptureStatus.needsAnswer,
         revision: 3,
         candidates: [
           CaptureCandidate(
             id: 'a',
-            state: 'needs-answer',
+            state: CandidateState.needsAnswer,
             title: 'Fitting',
             question: 'How long will it take?',
           ),

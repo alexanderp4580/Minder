@@ -35,9 +35,9 @@ class FakeBoard implements BoardRepository {
   int loads = 0;
 
   Board get snapshot => Board(
-    open: items.where((i) => i.status == 'open').toList(),
-    inProgress: items.where((i) => i.status == 'in_progress').toList(),
-    done: items.where((i) => i.status == 'done').toList(),
+    open: items.where((i) => i.status == ItemStatus.open).toList(),
+    inProgress: items.where((i) => i.status == ItemStatus.inProgress).toList(),
+    done: items.where((i) => i.status == ItemStatus.done).toList(),
   );
 
   void _maybeFail() {
@@ -70,8 +70,8 @@ class FakeBoard implements BoardRepository {
   }
 
   @override
-  Future<Item> moveTask(Item item, String status) async {
-    calls.add('move ${item.id} $status v${item.version}');
+  Future<Item> moveTask(Item item, ItemStatus status) async {
+    calls.add('move ${item.id} ${status.wire} v${item.version}');
     await gate?.future;
     _maybeFail();
     final i = items.indexWhere((x) => x.id == item.id);
@@ -81,7 +81,7 @@ class FakeBoard implements BoardRepository {
         conflict: true,
       );
     }
-    items[i] = task(item.id, status, version: item.version + 1);
+    items[i] = task(item.id, status.wire, version: item.version + 1);
     return items[i];
   }
 
@@ -112,7 +112,7 @@ class FakeBoard implements BoardRepository {
     return Entry(
       id: 'e',
       cursor: 1,
-      kind: 'result',
+      kind: EntryKind.result,
       text: 'Deleted.',
       createdAt: DateTime.utc(2026),
     );
