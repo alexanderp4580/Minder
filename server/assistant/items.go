@@ -21,7 +21,7 @@ func listText(items []domain.Item, list string, zone *time.Location) string {
 		if list != "" && !strings.EqualFold(i.List, list) {
 			continue
 		}
-		if i.Status != "done" && i.Status != "cancelled" {
+		if i.Status != domain.ItemDone && i.Status != domain.ItemCancelled {
 			line := i.Title
 			if at := domain.Anchor(i); at != "" {
 				due, _ := time.Parse(time.RFC3339, at)
@@ -45,7 +45,7 @@ func listText(items []domain.Item, list string, zone *time.Location) string {
 func finishedMessage(all []domain.Item, q finishedQuery) string {
 	var found []domain.Item
 	for _, i := range all {
-		if i.Status != "done" && i.Status != "cancelled" {
+		if i.Status != domain.ItemDone && i.Status != domain.ItemCancelled {
 			continue
 		}
 		if q.List != "" && !strings.EqualFold(i.List, q.List) {

@@ -8,8 +8,8 @@ import (
 	"github.com/alexanderp4580/Minder/server/domain"
 )
 
-func (t *Tx) CloseReminders(itemID, state string) error {
-	rows, e := t.tx.Query("SELECT entry_id FROM reminder_occurrence WHERE item_id=? AND state='active'", itemID)
+func (t *Tx) CloseReminders(itemID string, state domain.ReminderState) error {
+	rows, e := t.tx.Query("SELECT entry_id FROM reminder_occurrence WHERE item_id=? AND state=?", itemID, domain.ReminderActive)
 	if e != nil {
 		return e
 	}
@@ -37,7 +37,7 @@ func (t *Tx) CloseReminders(itemID, state string) error {
 			return e
 		}
 	}
-	if _, e = t.tx.Exec("UPDATE reminder_occurrence SET state=? WHERE item_id=? AND state='active'", state, itemID); e != nil {
+	if _, e = t.tx.Exec("UPDATE reminder_occurrence SET state=? WHERE item_id=? AND state=?", state, itemID, domain.ReminderActive); e != nil {
 		return e
 	}
 	_, e = t.tx.Exec("DELETE FROM push_delivery WHERE occurrence_id IN (SELECT id FROM reminder_occurrence WHERE item_id=?)", itemID)
@@ -50,7 +50,7 @@ func (t *Tx) applyReminder(itemID string, old, now domain.ReminderProjection) er
 		slog.Debug("reminder schedule unchanged", "item_id", itemID, "active", now.Active)
 		return nil
 	}
-	if e := t.CloseReminders(itemID, "cancelled"); e != nil {
+	if e := t.CloseReminders(itemID, domain.ReminderCancelled); e != nil {
 		return e
 	}
 	if _, e := t.tx.Exec("DELETE FROM reminder_schedule WHERE item_id=?", itemID); e != nil {
@@ -65,7 +65,7 @@ func (t *Tx) applyReminder(itemID string, old, now domain.ReminderProjection) er
 		return e
 	}
 	generation := domain.NewID()
-	_, e = t.tx.Exec("INSERT INTO reminder_schedule VALUES(?,?,?,?,?)", itemID, generation, at.Unix(), now.NagMinutes, "active")
+	_, e = t.tx.Exec("INSERT INTO reminder_schedule VALUES(?,?,?,?,?)", itemID, generation, at.Unix(), now.NagMinutes, domain.ReminderActive)
 	if e == nil {
 		slog.Info("reminder schedule set", "item_id", itemID, "generation", generation, "at", now.At, "nag_minutes", now.NagMinutes, "replaced", old.Active)
 	}
@@ -101,7 +101,7 @@ func (s *Store) RegisterDevice(id, token string) error {
 		if _, e := t.tx.Exec("INSERT INTO push_device VALUES(?,?) ON CONFLICT(id) DO UPDATE SET token=excluded.token", id, token); e != nil {
 			return e
 		}
-		queued, e := t.tx.Exec("INSERT OR IGNORE INTO push_delivery(occurrence_id,device_id,next_at) SELECT id,?,0 FROM reminder_occurrence WHERE state='active'", id)
+		queued, e := t.tx.Exec("INSERT OR IGNORE INTO push_delivery(occurrence_id,device_id,next_at) SELECT id,?,0 FROM reminder_occurrence WHERE state=?", id, domain.ReminderActive)
 		if e != nil {
 			return e
 		}
@@ -113,10 +113,10 @@ func (s *Store) RegisterDevice(id, token string) error {
 	})
 }
 func (s *Store) ActiveReminders() ([]domain.Entry, error) {
-	return queryAll[domain.Entry](s.db, "SELECT e.body FROM reminder_occurrence r JOIN chat_entry e ON e.id=r.entry_id WHERE r.state='active' ORDER BY e.seq")
+	return queryAll[domain.Entry](s.db, "SELECT e.body FROM reminder_occurrence r JOIN chat_entry e ON e.id=r.entry_id WHERE r.state=? ORDER BY e.seq", domain.ReminderActive)
 }
 func (s *Store) Deliveries(now time.Time) ([]domain.Delivery, error) {
-	rows, e := s.db.Query("SELECT p.occurrence_id,p.device_id,d.token,e.body FROM push_delivery p JOIN push_device d ON d.id=p.device_id JOIN reminder_occurrence r ON r.id=p.occurrence_id JOIN chat_entry e ON e.id=r.entry_id WHERE p.sent=0 AND p.next_at<=? AND r.state='active' ORDER BY p.next_at LIMIT 100", now.Unix())
+	rows, e := s.db.Query("SELECT p.occurrence_id,p.device_id,d.token,e.body FROM push_delivery p JOIN push_device d ON d.id=p.device_id JOIN reminder_occurrence r ON r.id=p.occurrence_id JOIN chat_entry e ON e.id=r.entry_id WHERE p.sent=0 AND p.next_at<=? AND r.state=? ORDER BY p.next_at LIMIT 100", now.Unix(), domain.ReminderActive)
 	if e != nil {
 		return nil, e
 	}
@@ -153,6 +153,6 @@ func (s *Store) FinishDelivery(d domain.Delivery, retryAt time.Time, sent, inval
 }
 func (s *Store) DeliveryCurrent(d domain.Delivery) (bool, error) {
 	var n int
-	e := s.db.QueryRow("SELECT count(*) FROM reminder_occurrence r JOIN push_device p ON p.id=? WHERE r.id=? AND r.state='active' AND p.token=?", d.DeviceID, d.OccurrenceID, d.Token).Scan(&n)
+	e := s.db.QueryRow("SELECT count(*) FROM reminder_occurrence r JOIN push_device p ON p.id=? WHERE r.id=? AND r.state=? AND p.token=?", d.DeviceID, d.OccurrenceID, domain.ReminderActive, d.Token).Scan(&n)
 	return n == 1, e
 }

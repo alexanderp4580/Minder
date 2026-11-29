@@ -16,7 +16,7 @@ type PreviewFunc func(port.Transaction, domain.Proposal) (domain.Entry, error)
 // noun says what a set of candidates is: appointments when every one is an event, otherwise items.
 func noun(candidates []domain.CaptureCandidate) string {
 	for _, candidate := range candidates {
-		if candidate.Proposal.Kind != "event" {
+		if candidate.Proposal.Kind != domain.KindEvent {
 			return "item"
 		}
 	}
@@ -31,11 +31,11 @@ func Advance(tx port.Transaction, c *domain.Capture, preview PreviewFunc) error 
 	var liveCandidates []domain.CaptureCandidate
 	for index, candidate := range c.Candidates {
 		switch candidate.State {
-		case "superseded":
+		case domain.CandidateSuperseded:
 			continue
-		case "pending", "needs-answer":
+		case domain.CandidatePending, domain.CandidateNeedsAnswer:
 			return nil
-		case "queued":
+		case domain.CandidateQueued:
 			if next < 0 {
 				next = index
 			}
@@ -50,25 +50,25 @@ func Advance(tx port.Transaction, c *domain.Capture, preview PreviewFunc) error 
 	if live > 1 {
 		position := 1
 		for _, before := range c.Candidates[:next] {
-			if before.State != "superseded" {
+			if before.State != domain.CandidateSuperseded {
 				position++
 			}
 		}
 		label := noun(liveCandidates)
 		text := fmt.Sprintf("%s %d of %d: %s", strings.ToUpper(label[:1])+label[1:], position, live, candidate.Proposal.Title)
-		if _, err := tx.PutEntry(domain.Entry{Kind: "minder", Text: text}); err != nil {
+		if _, err := tx.PutEntry(domain.Entry{Kind: domain.EntryMinder, Text: text}); err != nil {
 			return err
 		}
 	}
 	if candidate.Question != "" {
-		candidate.State = "needs-answer"
+		candidate.State = domain.CandidateNeedsAnswer
 		return PostQuestions(tx, *c)
 	}
 	entry, err := preview(tx, candidate.Proposal)
 	if err != nil {
 		return err
 	}
-	candidate.ChangeID, candidate.State = entry.Change.ID, "pending"
+	candidate.ChangeID, candidate.State = entry.Change.ID, domain.CandidatePending
 	return nil
 }
 
@@ -77,11 +77,11 @@ func Summary(c domain.Capture) (string, bool) {
 	live, added, skipped := 0, 0, 0
 	for _, candidate := range c.Candidates {
 		switch candidate.State {
-		case "superseded":
+		case domain.CandidateSuperseded:
 			continue
-		case "confirmed":
+		case domain.CandidateConfirmed:
 			added++
-		case "discarded":
+		case domain.CandidateDiscarded:
 			skipped++
 		default:
 			return "", false
@@ -96,7 +96,7 @@ func Summary(c domain.Capture) (string, bool) {
 
 // PushBody uses the model's stored notification, with fixed fallback and failure text.
 func PushBody(c domain.Capture) string {
-	if c.Status == "failed" {
+	if c.Status == domain.CaptureFailed {
 		return "Minder could not read an email."
 	}
 	if c.Notification != "" {

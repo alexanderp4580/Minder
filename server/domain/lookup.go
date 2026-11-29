@@ -81,7 +81,7 @@ func (e Entry) MarshalJSON() ([]byte, error) {
 		plain
 		Options []string `json:"options,omitempty"`
 	}{plain: plain(e)}
-	if _, ok := ParseOffer(e.Text); ok && e.Kind == "minder" {
+	if _, ok := ParseOffer(e.Text); ok && e.Kind == EntryMinder {
 		out.Options = []string{OfferSkip, OfferLookup}
 	}
 	return json.Marshal(out)

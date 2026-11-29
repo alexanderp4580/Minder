@@ -17,10 +17,10 @@ func setAttributes(t port.Transaction, p domain.Proposal, i *domain.Item) error 
 		i.Color = p.Color
 	}
 	if p.Status != "" {
-		if p.Status != "open" && p.Status != "in_progress" {
+		if p.Status != domain.ItemOpen && p.Status != domain.ItemInProgress {
 			return &domain.Invalid{Field: "status", Message: "Use open or in progress. Use complete or cancel for the other statuses."}
 		}
-		if i.Status == "done" {
+		if i.Status == domain.ItemDone {
 			i.CompletedAt = ""
 			clearPastReminder(i)
 		}
@@ -152,7 +152,7 @@ func recurrenceText(r *domain.Recurrence) string {
 	if r == nil {
 		return ""
 	}
-	unit := map[string]string{"daily": "day", "weekly": "week", "monthly": "month", "yearly": "year"}[r.Every]
+	unit := map[domain.Frequency]string{domain.Daily: "day", domain.Weekly: "week", domain.Monthly: "month", domain.Yearly: "year"}[r.Every]
 	text := "every " + unit
 	if r.Interval > 1 {
 		text = fmt.Sprintf("every %d %ss", r.Interval, unit)
@@ -175,9 +175,9 @@ func itemFields(t port.Transaction, old, now domain.Item) []domain.Field {
 		{Name: "nag_minutes", Old: fmt.Sprint(old.NagMinutes), New: fmt.Sprint(now.NagMinutes)},
 		{Name: "priority", Old: zeroEmpty(old.Priority), New: zeroEmpty(now.Priority)},
 		{Name: "location", Old: old.Location, New: now.Location},
-		{Name: "color", Old: old.Color, New: now.Color},
-		{Name: "location_kind", Old: old.LocationKind, New: now.LocationKind},
-		{Name: "date_end", Old: old.DateEnd, New: now.DateEnd},
+		{Name: "color", Old: string(old.Color), New: string(now.Color)},
+		{Name: "location_kind", Old: string(old.LocationKind), New: string(now.LocationKind)},
+		{Name: "date_end", Old: string(old.DateEnd), New: string(now.DateEnd)},
 		{Name: "phone", Old: old.Phone, New: now.Phone},
 		{Name: "email", Old: old.Email, New: now.Email},
 		{Name: "website", Old: old.Website, New: now.Website},
@@ -187,11 +187,11 @@ func itemFields(t port.Transaction, old, now domain.Item) []domain.Field {
 		{Name: "profile", Old: profileName(t, old.ProfileID), New: profileName(t, now.ProfileID)},
 		{Name: "recurrence", Old: recurrenceText(old.Recurrence), New: recurrenceText(now.Recurrence)},
 		{Name: "notes", Old: old.Notes, New: now.Notes},
-		{Name: "status", Old: old.Status, New: now.Status},
+		{Name: "status", Old: string(old.Status), New: string(now.Status)},
 		{Name: "timezone", Old: old.Timezone, New: now.Timezone},
 	}
 	for _, f := range []domain.Field{
-		{Name: "kind", Old: old.Kind, New: now.Kind},
+		{Name: "kind", Old: string(old.Kind), New: string(now.Kind)},
 		{Name: "end_at", Old: old.EndAt, New: now.EndAt},
 		{Name: "start_date", Old: old.StartDate, New: now.StartDate},
 		{Name: "end_date", Old: old.EndDate, New: now.EndDate},
@@ -199,7 +199,7 @@ func itemFields(t port.Transaction, old, now domain.Item) []domain.Field {
 		{Name: "start_timezone", Old: old.StartTimezone, New: now.StartTimezone},
 		{Name: "end_timezone", Old: old.EndTimezone, New: now.EndTimezone},
 	} {
-		if f.Name == "kind" && f.Old == "" && f.New == "task" {
+		if f.Name == "kind" && f.Old == "" && f.New == string(domain.KindTask) {
 			continue
 		}
 		all = append(all, f)
@@ -267,7 +267,7 @@ func profileFields(old, now domain.Profile) []domain.Field {
 func previewProfile(t port.Transaction, p domain.Proposal) (domain.Entry, error) {
 	var before *domain.Profile
 	var after domain.Profile
-	if p.Action == "create_profile" {
+	if p.Action == domain.ActionCreateProfile {
 		slug := strings.Trim(notSlug.ReplaceAllString(strings.ToLower(p.ProfileName), "-"), "-")
 		if slug == "" {
 			return domain.Entry{}, &domain.Invalid{Field: "name", Message: "Use a profile name with 1 to 60 characters."}
@@ -307,11 +307,11 @@ func previewProfile(t port.Transaction, p domain.Proposal) (domain.Entry, error)
 	if before != nil {
 		old = *before
 	}
-	entry, e := t.PutEntry(domain.Entry{Kind: "preview", Text: "Review this change.", Change: &domain.Change{ID: id, Action: p.Action, ItemTitle: after.Name, Fields: profileFields(old, after), State: "pending"}})
+	entry, e := t.PutEntry(domain.Entry{Kind: domain.EntryPreview, Text: "Review this change.", Change: &domain.Change{ID: id, Action: p.Action, ItemTitle: after.Name, Fields: profileFields(old, after), State: domain.ChangePending}})
 	if e != nil {
 		return entry, e
 	}
-	return entry, t.PutPending(domain.Pending{ID: id, Proposal: p, BeforeProfile: before, AfterProfile: &after, State: "pending", EntryID: entry.ID})
+	return entry, t.PutPending(domain.Pending{ID: id, Proposal: p, BeforeProfile: before, AfterProfile: &after, State: domain.ChangePending, EntryID: entry.ID})
 }
 
 func confirmProfile(t port.Transaction, p *domain.Pending, out *domain.Entry) error {
@@ -334,7 +334,7 @@ func confirmProfile(t port.Transaction, p *domain.Pending, out *domain.Entry) er
 	if e := t.PutProfile(*p.AfterProfile); e != nil {
 		return e
 	}
-	audit := domain.Audit{ID: domain.NewID(), BeforeProfile: p.BeforeProfile, AfterProfile: p.AfterProfile, Actor: "agent"}
+	audit := domain.Audit{ID: domain.NewID(), BeforeProfile: p.BeforeProfile, AfterProfile: p.AfterProfile, Actor: domain.ActorAgent}
 	if e := t.PutAudit(audit); e != nil {
 		return e
 	}
@@ -342,15 +342,15 @@ func confirmProfile(t port.Transaction, p *domain.Pending, out *domain.Entry) er
 	if e != nil {
 		return e
 	}
-	preview.Change.State = "confirmed"
+	preview.Change.State = domain.ChangeConfirmed
 	if _, e = t.PutEntry(preview); e != nil {
 		return e
 	}
-	*out, e = t.PutEntry(domain.Entry{Kind: "result", Text: "Saved: " + p.AfterProfile.Name + ".", Change: &domain.Change{ID: p.ID, Action: p.Proposal.Action, ItemTitle: p.AfterProfile.Name, Fields: preview.Change.Fields, State: "confirmed", UndoID: audit.ID}})
+	*out, e = t.PutEntry(domain.Entry{Kind: domain.EntryResult, Text: "Saved: " + p.AfterProfile.Name + ".", Change: &domain.Change{ID: p.ID, Action: p.Proposal.Action, ItemTitle: p.AfterProfile.Name, Fields: preview.Change.Fields, State: domain.ChangeConfirmed, UndoID: audit.ID}})
 	if e != nil {
 		return e
 	}
-	p.State = "confirmed"
+	p.State = domain.ChangeConfirmed
 	p.ResultID = out.ID
 	return t.PutPending(*p)
 }
@@ -380,7 +380,7 @@ func undoProfile(t port.Transaction, a *domain.Audit, out *domain.Entry) error {
 	if e = t.PutAudit(*a); e != nil {
 		return e
 	}
-	*out, e = t.PutEntry(domain.Entry{Kind: "result", Text: "Undone: " + a.AfterProfile.Name + "."})
+	*out, e = t.PutEntry(domain.Entry{Kind: domain.EntryResult, Text: "Undone: " + a.AfterProfile.Name + "."})
 	return e
 }
 

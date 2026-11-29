@@ -61,7 +61,7 @@ func (s *Store) EnqueueAgentTurn(turn domain.AgentTurn, entry *domain.Entry) (ou
 // A turn whose lease expired is claimed again.
 func (s *Store) ClaimAgentTurn(now time.Time) (out domain.AgentTurn, err error) {
 	err = s.Write(func(t *Tx) error {
-		turns, e := queryAll[domain.AgentTurn](t.tx, "SELECT body FROM agent_turn WHERE json_extract(body,'$.state') IN ('queued','active') ORDER BY rowid")
+		turns, e := queryAll[domain.AgentTurn](t.tx, "SELECT body FROM agent_turn WHERE json_extract(body,'$.state') IN (?,?) ORDER BY rowid", domain.TurnQueued, domain.TurnActive)
 		if e != nil {
 			return e
 		}
@@ -83,7 +83,7 @@ func (s *Store) ClaimAgentTurn(now time.Time) (out domain.AgentTurn, err error) 
 
 // OwnerTurnPending reports whether a typed message or quick reply still waits or runs.
 func (s *Store) OwnerTurnPending() (bool, error) {
-	turns, err := queryAll[domain.AgentTurn](s.db, "SELECT body FROM agent_turn WHERE json_extract(body,'$.state') IN ('queued','active') AND json_extract(body,'$.kind')<>?", domain.TurnSourceArrival)
+	turns, err := queryAll[domain.AgentTurn](s.db, "SELECT body FROM agent_turn WHERE json_extract(body,'$.state') IN (?,?) AND json_extract(body,'$.kind')<>?", domain.TurnQueued, domain.TurnActive, domain.TurnSourceArrival)
 	return len(turns) > 0, err
 }
 

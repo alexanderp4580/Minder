@@ -19,7 +19,7 @@ type Capture struct {
 	FilesDeleted         bool                `json:"files_deleted,omitempty"`
 	CoverageAcknowledged bool                `json:"coverage_acknowledged,omitempty"`
 	ID                   string              `json:"id"`
-	Status               string              `json:"status"`
+	Status               CaptureStatus       `json:"status"`
 	Revision             int                 `json:"revision"`
 	Sender               string              `json:"sender,omitempty"`
 	Subject              string              `json:"subject,omitempty"`
@@ -38,8 +38,8 @@ type Capture struct {
 	NextAt               int64               `json:"next_at,omitempty"`
 	LeaseUntil           int64               `json:"lease_until,omitempty"`
 	Deleted              bool                `json:"deleted,omitempty"`
-	// Kind is "chat" for a review of pasted text; an empty kind is a forwarded email.
-	Kind string `json:"kind,omitempty"`
+	// Kind is SourceChat for a review of pasted text; an empty kind is a forwarded email.
+	Kind SourceKind `json:"kind,omitempty"`
 	// Prepared marks a source whose files are stored and whose review turn is queued.
 	Prepared bool    `json:"prepared,omitempty"`
 	CostEUR  float64 `json:"cost_eur,omitempty"`
@@ -52,10 +52,10 @@ type CaptureAttachment struct {
 	SHA256    string `json:"sha256"`
 }
 type CaptureCoverage struct {
-	Part   string `json:"part"`
-	Name   string `json:"name,omitempty"`
-	Status string `json:"status"`
-	Detail string `json:"detail,omitempty"`
+	Part   string         `json:"part"`
+	Name   string         `json:"name,omitempty"`
+	Status CoverageStatus `json:"status"`
+	Detail string         `json:"detail,omitempty"`
 }
 type CaptureEvidence struct {
 	Part    string `json:"part"`
@@ -64,7 +64,7 @@ type CaptureEvidence struct {
 type CaptureCandidate struct {
 	ID       string            `json:"id"`
 	Revision int               `json:"revision"`
-	State    string            `json:"state"`
+	State    CandidateState    `json:"state"`
 	Proposal Proposal          `json:"proposal"`
 	Question string            `json:"question,omitempty"`
 	Options  []string          `json:"options,omitempty"`
@@ -97,32 +97,32 @@ type CaptureDocument struct {
 }
 
 func (c Capture) Due(now time.Time) bool {
-	return !c.Deleted && !c.Prepared && (c.Status == "received" || c.Status == "processing") && c.NextAt <= now.Unix() && c.LeaseUntil <= now.Unix()
+	return !c.Deleted && !c.Prepared && (c.Status == CaptureReceived || c.Status == CaptureProcessing) && c.NextAt <= now.Unix() && c.LeaseUntil <= now.Unix()
 }
 
 // UpdateReviewState derives review status without reopening terminal candidates.
 func (c *Capture) UpdateReviewState() {
-	c.Status = "ready-for-review"
+	c.Status = CaptureReadyForReview
 	needs := len(c.Questions) > 0
 	active := false
 	for _, candidate := range c.Candidates {
 		switch candidate.State {
-		case "needs-answer":
+		case CandidateNeedsAnswer:
 			needs = true
 			active = true
-		case "pending", "queued":
+		case CandidatePending, CandidateQueued:
 			active = true
 		}
 	}
 	for _, part := range c.Coverage {
-		if part.Status != "parsed" && part.Status != "not-actionable" && !c.CoverageAcknowledged {
+		if part.Status != CoverageParsed && part.Status != CoverageNotActionable && !c.CoverageAcknowledged {
 			needs = true
 		}
 	}
 	if needs {
-		c.Status = "needs-answer"
+		c.Status = CaptureNeedsAnswer
 	} else if !active && len(c.Candidates) > 0 {
-		c.Status = "reviewed"
+		c.Status = CaptureReviewed
 	}
 }
 

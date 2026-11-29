@@ -14,7 +14,7 @@ func (w *turnWriter) reviewCapture(patch domain.ReviewPatch) (domain.Capture, er
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		entry, e := w.tx.Entry(patch.SourceID)
-		if e != nil || entry.Kind != "user" {
+		if e != nil || entry.Kind != domain.EntryUser {
 			return domain.Capture{}, domain.ErrConflict
 		}
 		ref = domain.SourceRef{ID: entry.ID, Kind: domain.SourceChat, EntryID: entry.ID, Label: domain.ChatLabel(entry.Text), CreatedAt: entry.CreatedAt}
@@ -40,9 +40,9 @@ func (w *turnWriter) reviewCapture(patch domain.ReviewPatch) (domain.Capture, er
 	if err = w.tx.PutSource(ref); err != nil {
 		return c, err
 	}
-	return domain.Capture{ID: ref.ID, Kind: domain.SourceChat, Status: "processing", Revision: 1, Subject: ref.Label, ReceivedAt: ref.CreatedAt, EntryID: domain.NewID(),
+	return domain.Capture{ID: ref.ID, Kind: domain.SourceChat, Status: domain.CaptureProcessing, Revision: 1, Subject: ref.Label, ReceivedAt: ref.CreatedAt, EntryID: domain.NewID(),
 		Attachments: []domain.CaptureAttachment{}, Candidates: []domain.CaptureCandidate{},
-		Coverage: []domain.CaptureCoverage{{Part: "text", Status: "parsed"}}}, nil
+		Coverage: []domain.CaptureCoverage{{Part: "text", Status: domain.CoverageParsed}}}, nil
 }
 
 // applyReview adds the patch's new candidates and replaces the candidates it updates. Candidates
@@ -80,13 +80,13 @@ func (w *turnWriter) applyReview(patch domain.ReviewPatch) error {
 		}
 		seen[candidate.ID] = true
 		old := c.Candidates[slot]
-		if old.State == "confirmed" || old.State == "discarded" || candidate.Revision != old.Revision {
+		if old.State == domain.CandidateConfirmed || old.State == domain.CandidateDiscarded || candidate.Revision != old.Revision {
 			return domain.ErrConflict
 		}
 		if err = review.WithdrawPreview(w.tx, old.ChangeID); err != nil {
 			return err
 		}
-		closeQuestions = closeQuestions || old.State == "needs-answer"
+		closeQuestions = closeQuestions || old.State == domain.CandidateNeedsAnswer
 		if len(candidate.Evidence) == 0 {
 			candidate.Evidence = old.Evidence
 		}
@@ -98,7 +98,7 @@ func (w *turnWriter) applyReview(patch domain.ReviewPatch) error {
 		}
 	}
 	if patch.Summary != "" {
-		if _, err = w.put(domain.Entry{Kind: "minder", Text: patch.Summary}); err != nil {
+		if _, err = w.put(domain.Entry{Kind: domain.EntryMinder, Text: patch.Summary}); err != nil {
 			return err
 		}
 	}
@@ -118,7 +118,7 @@ func (w *turnWriter) applyReview(patch domain.ReviewPatch) error {
 			return err
 		}
 	}
-	card, err := w.tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: "capture", Text: "Review the email details.", Capture: &c})
+	card, err := w.tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: domain.EntryCapture, Text: "Review the email details.", Capture: &c})
 	if err != nil {
 		return err
 	}
@@ -131,7 +131,7 @@ func (w *turnWriter) applyReview(patch domain.ReviewPatch) error {
 
 // bindCandidate queues a candidate at the review's revision and ties its proposal to it.
 func bindCandidate(candidate domain.CaptureCandidate, c domain.Capture) domain.CaptureCandidate {
-	candidate.Revision, candidate.State, candidate.ChangeID = c.Revision, "queued", ""
+	candidate.Revision, candidate.State, candidate.ChangeID = c.Revision, domain.CandidateQueued, ""
 	candidate.Proposal.CaptureID = c.ID
 	candidate.Proposal.CandidateID = candidate.ID
 	candidate.Proposal.CaptureRevision = candidate.Revision

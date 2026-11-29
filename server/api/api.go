@@ -32,10 +32,10 @@ type Commands interface {
 	Discard(string) (domain.Entry, error)
 	SetReminders(string, []int) (domain.Entry, error)
 	Preview(domain.Proposal) (domain.Entry, error)
-	SetColor(string, string) (domain.Entry, error)
+	SetColor(string, domain.ItemColor) (domain.Entry, error)
 	Undo(string) (domain.Entry, error)
 	AddTask(string) (domain.Item, error)
-	MoveTask(id string, version int, status string) (domain.Item, error)
+	MoveTask(id string, version int, status domain.ItemStatus) (domain.Item, error)
 }
 type Messages interface {
 	Accept(string) (conversation.Accepted, error)
@@ -47,7 +47,7 @@ type Messages interface {
 const messageBodyLimit = 6*conversation.MaxMessageBytes + 4096
 
 type ReminderActions interface {
-	Act(string, string, time.Time) (domain.Entry, error)
+	Act(string, domain.ReminderAction, time.Time) (domain.Entry, error)
 	Active() ([]domain.Entry, error)
 	RegisterDevice(string, string) error
 }

@@ -207,8 +207,8 @@ func TestItemToolsLetTheAgentStartAndReopenTasks(t *testing.T) {
 	if !ok {
 		t.Fatal("status missing from", fn["name"])
 	}
-	enum := status["enum"].([]string)
-	if len(enum) != 2 || enum[0] != "open" || enum[1] != "in_progress" {
+	enum := status["enum"].([]domain.ItemStatus)
+	if len(enum) != 2 || enum[0] != domain.ItemOpen || enum[1] != domain.ItemInProgress {
 		t.Fatal(enum)
 	}
 	reviews, _ := json.Marshal(sourceTools())

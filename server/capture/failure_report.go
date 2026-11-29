@@ -38,7 +38,7 @@ func (s *Service) restoreFailureReports() error {
 			if err != nil {
 				return err
 			}
-			if c.Deleted || c.Status != "failed" {
+			if c.Deleted || c.Status != domain.CaptureFailed {
 				continue
 			}
 			added, err := review.PostFailure(tx, c)

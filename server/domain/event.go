@@ -4,9 +4,9 @@ import "time"
 
 func validateEvent(i *Item) error {
 	if i.Kind == "" {
-		i.Kind = "task"
+		i.Kind = KindTask
 	}
-	if i.Kind != "task" && i.Kind != "event" && i.Kind != "reminder" {
+	if i.Kind != KindTask && i.Kind != KindEvent && i.Kind != KindReminder {
 		return &Invalid{"kind", "Choose task, event or reminder."}
 	}
 	for _, z := range []string{i.StartTimezone, i.EndTimezone} {
@@ -24,7 +24,7 @@ func validateEvent(i *Item) error {
 			return &Invalid{f.name, "Use a valid date or a timestamp, not both."}
 		}
 	}
-	if i.EndDate != "" && (i.StartDate == "" || (i.EndDate < i.StartDate || (i.EndDate == i.StartDate && i.DateEnd != "inclusive"))) {
+	if i.EndDate != "" && (i.StartDate == "" || (i.EndDate < i.StartDate || (i.EndDate == i.StartDate && i.DateEnd != DateEndInclusive))) {
 		return &Invalid{"end_date", "Set an end date after the start date."}
 	}
 	if i.EndAt != "" {
@@ -63,7 +63,7 @@ func Overlaps(i Item, from, to time.Time, zone *time.Location) bool {
 		end := start.AddDate(0, 0, 1)
 		if i.StartDate != "" && i.EndDate != "" {
 			end, e = time.ParseInLocation(time.DateOnly, i.EndDate, zone)
-			if i.DateEnd == "inclusive" {
+			if i.DateEnd == DateEndInclusive {
 				end = end.AddDate(0, 0, 1)
 			}
 			if e != nil {

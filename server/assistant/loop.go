@@ -54,7 +54,7 @@ func (l *loop) run(ctx context.Context, messages []Message) (domain.AgentOutcome
 		if follow == nil {
 			return l.finish(ctx, r)
 		}
-		messages = append(append(messages, Message{Role: "assistant", Content: r.Text, ToolCalls: r.Calls}), follow...)
+		messages = append(append(messages, Message{Role: RoleAssistant, Content: r.Text, ToolCalls: r.Calls}), follow...)
 	}
 }
 
@@ -89,7 +89,7 @@ func (l *loop) followUp(ctx context.Context, r Response) ([]Message, error) {
 		if err != nil {
 			return nil, err
 		}
-		results = append(results, Message{Role: "tool", ToolCallID: call.ID, Content: content})
+		results = append(results, Message{Role: RoleTool, ToolCallID: call.ID, Content: content})
 		images = append(images, found...)
 	}
 	return append(results, images...), nil
@@ -161,19 +161,19 @@ func decodeProposal(call Call) (domain.Proposal, error) {
 	}
 	switch call.Name {
 	case "propose_create":
-		p.Action = "create_item"
+		p.Action = domain.ActionCreateItem
 	case "propose_update":
-		p.Action = "update_item"
+		p.Action = domain.ActionUpdateItem
 	case "propose_complete":
-		p.Action = "complete_item"
+		p.Action = domain.ActionCompleteItem
 	case "propose_cancel":
-		p.Action = "cancel_item"
+		p.Action = domain.ActionCancelItem
 	case "propose_delete":
-		p.Action = "delete_item"
+		p.Action = domain.ActionDeleteItem
 	case "propose_profile":
-		p.Action = "update_profile"
+		p.Action = domain.ActionUpdateProfile
 		if p.ProfileID == "" {
-			p.Action = "create_profile"
+			p.Action = domain.ActionCreateProfile
 		}
 	default:
 		slog.Error("model used an unknown tool", "tool", call.Name)

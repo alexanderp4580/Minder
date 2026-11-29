@@ -9,7 +9,7 @@ import (
 )
 
 func (t *Tx) DueSchedules(now time.Time) ([]domain.ReminderSchedule, error) {
-	rows, err := t.tx.Query("SELECT item_id,generation,next_at,nag_minutes,state FROM reminder_schedule WHERE state='active' AND next_at<=? ORDER BY next_at LIMIT 100", now.Unix())
+	rows, err := t.tx.Query("SELECT item_id,generation,next_at,nag_minutes,state FROM reminder_schedule WHERE state=? AND next_at<=? ORDER BY next_at LIMIT 100", domain.ReminderActive, now.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -67,17 +67,17 @@ func (s *Store) ReminderStats(now time.Time) (st domain.ReminderStats, err error
 	}
 	count(&st.Items, "SELECT COUNT(*) FROM item")
 	count(&st.Devices, "SELECT COUNT(*) FROM push_device")
-	count(&st.SchedulesActive, "SELECT COUNT(*) FROM reminder_schedule WHERE state='active'")
-	count(&st.OccurrencesActive, "SELECT COUNT(*) FROM reminder_occurrence WHERE state='active'")
-	count(&st.DeliveriesPending, "SELECT COUNT(*) FROM push_delivery p JOIN reminder_occurrence r ON r.id=p.occurrence_id WHERE p.sent=0 AND r.state='active'")
-	count(&st.DeliveriesDue, "SELECT COUNT(*) FROM push_delivery p JOIN reminder_occurrence r ON r.id=p.occurrence_id WHERE p.sent=0 AND r.state='active' AND p.next_at<=?", now.Unix())
+	count(&st.SchedulesActive, "SELECT COUNT(*) FROM reminder_schedule WHERE state=?", domain.ReminderActive)
+	count(&st.OccurrencesActive, "SELECT COUNT(*) FROM reminder_occurrence WHERE state=?", domain.ReminderActive)
+	count(&st.DeliveriesPending, "SELECT COUNT(*) FROM push_delivery p JOIN reminder_occurrence r ON r.id=p.occurrence_id WHERE p.sent=0 AND r.state=?", domain.ReminderActive)
+	count(&st.DeliveriesDue, "SELECT COUNT(*) FROM push_delivery p JOIN reminder_occurrence r ON r.id=p.occurrence_id WHERE p.sent=0 AND r.state=? AND p.next_at<=?", domain.ReminderActive, now.Unix())
 	if err != nil {
 		return
 	}
 	var oldest, next sql.NullInt64
-	err = s.db.QueryRow("SELECT MIN(p.next_at) FROM push_delivery p JOIN reminder_occurrence r ON r.id=p.occurrence_id WHERE p.sent=0 AND r.state='active' AND p.next_at<=?", now.Unix()).Scan(&oldest)
+	err = s.db.QueryRow("SELECT MIN(p.next_at) FROM push_delivery p JOIN reminder_occurrence r ON r.id=p.occurrence_id WHERE p.sent=0 AND r.state=? AND p.next_at<=?", domain.ReminderActive, now.Unix()).Scan(&oldest)
 	if err == nil {
-		err = s.db.QueryRow("SELECT MIN(next_at) FROM reminder_schedule WHERE state='active'").Scan(&next)
+		err = s.db.QueryRow("SELECT MIN(next_at) FROM reminder_schedule WHERE state=?", domain.ReminderActive).Scan(&next)
 	}
 	if oldest.Valid {
 		st.OldestDueSeconds = now.Unix() - oldest.Int64

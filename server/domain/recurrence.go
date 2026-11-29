@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -8,7 +9,7 @@ import (
 
 // Recurrence repeats an item. Fixed repeats keep the schedule; AfterCompletion counts from the day you finish.
 type Recurrence struct {
-	Every           string `json:"every"`
+	Every           Frequency `json:"every"`
 	Interval        int    `json:"interval"`
 	AfterCompletion bool   `json:"after_completion,omitempty"`
 }
@@ -42,9 +43,7 @@ func validateRecurrence(i *Item) error {
 	if r == nil {
 		return nil
 	}
-	switch r.Every {
-	case "daily", "weekly", "monthly", "yearly":
-	default:
+	if !slices.Contains(Frequencies, r.Every) {
 		return &Invalid{"recurrence", "Repeat daily, weekly, monthly or yearly."}
 	}
 	if r.Interval < 1 || r.Interval > 365 {
@@ -101,11 +100,11 @@ func addMonths(t time.Time, n int) time.Time {
 func step(t time.Time, r Recurrence, k int) time.Time {
 	n := r.Interval * k
 	switch r.Every {
-	case "daily":
+	case Daily:
 		return t.AddDate(0, 0, n)
-	case "weekly":
+	case Weekly:
 		return t.AddDate(0, 0, 7*n)
-	case "monthly":
+	case Monthly:
 		return addMonths(t, n)
 	default:
 		return addMonths(t, 12*n)
@@ -205,7 +204,7 @@ func Advance(i *Item, now time.Time) error {
 // Complete finishes an item. A repeating item stays open and moves to its next occurrence.
 // Every path that completes an item uses it, so chat, the reminder card and the notification agree.
 func Complete(i *Item, now time.Time) error {
-	if i.Status != "open" && i.Status != "in_progress" {
+	if i.Status != ItemOpen && i.Status != ItemInProgress {
 		return ErrConflict
 	}
 	if i.Recurrence != nil {
@@ -213,7 +212,7 @@ func Complete(i *Item, now time.Time) error {
 			return e
 		}
 	} else {
-		i.Status = "done"
+		i.Status = ItemDone
 	}
 	i.CompletedAt = now.UTC().Format(time.RFC3339Nano)
 	return nil

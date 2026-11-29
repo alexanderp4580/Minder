@@ -41,9 +41,19 @@ type Message struct {
 	// same conversation again reads it from cache.
 	Cache bool `json:"-"`
 
-	Role    string `json:"role"`
+	Role    Role   `json:"role"`
 	Content string `json:"content"`
 }
+
+// Role names who speaks in a model message.
+type Role string
+
+const (
+	RoleSystem    Role = "system"
+	RoleUser      Role = "user"
+	RoleAssistant Role = "assistant"
+	RoleTool      Role = "tool"
+)
 
 // Purpose on a request's first message tells the model adapter which tools to offer.
 const (
@@ -90,13 +100,13 @@ func (m Message) MarshalJSON() ([]byte, error) {
 	switch {
 	case len(m.Parts) > 0:
 		content = m.Parts
-	case m.Role == "system" && m.CachePrefix > 0 && m.CachePrefix < len(m.Content):
+	case m.Role == RoleSystem && m.CachePrefix > 0 && m.CachePrefix < len(m.Content):
 		content = []textBlock{{Type: "text", Text: m.Content[:m.CachePrefix], CacheControl: ephemeral}, {Type: "text", Text: m.Content[m.CachePrefix:]}}
 	case m.Cache && m.Content != "":
 		content = []textBlock{{Type: "text", Text: m.Content, CacheControl: ephemeral}}
 	}
 	wire := struct {
-		Role       string     `json:"role"`
+		Role       Role       `json:"role"`
 		Content    any        `json:"content"`
 		ToolCalls  []wireCall `json:"tool_calls,omitempty"`
 		ToolCallID string     `json:"tool_call_id,omitempty"`

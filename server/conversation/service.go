@@ -73,7 +73,7 @@ func (s *Service) Accept(text string) (Accepted, error) {
 	if err != nil {
 		return Accepted{}, err
 	}
-	turn, entry, err := s.enqueue(domain.AgentTurn{ID: domain.NewID(), Kind: domain.TurnOwner}, domain.Entry{Kind: "user", Text: text}, true)
+	turn, entry, err := s.enqueue(domain.AgentTurn{ID: domain.NewID(), Kind: domain.TurnOwner}, domain.Entry{Kind: domain.EntryUser, Text: text}, true)
 	if err != nil {
 		return Accepted{}, err
 	}
@@ -98,7 +98,7 @@ func (s *Service) AnswerReview(sourceID string, revision int, candidateID, text 
 		return domain.Entry{}, domain.ErrConflict
 	}
 	turn := domain.AgentTurn{ID: domain.NewID(), Kind: domain.TurnReviewReply, SourceID: sourceID, CandidateID: candidateID, ExpectedRevision: revision}
-	turn, entry, err := s.enqueue(turn, domain.Entry{Kind: "user", Text: text}, true)
+	turn, entry, err := s.enqueue(turn, domain.Entry{Kind: domain.EntryUser, Text: text}, true)
 	if err != nil {
 		return domain.Entry{}, err
 	}
@@ -110,7 +110,7 @@ func (s *Service) AnswerReview(sourceID string, revision int, candidateID, text 
 // the answer names none.
 func asks(c domain.Capture, candidateID string) bool {
 	for _, candidate := range c.Candidates {
-		open := candidate.State == "pending" || candidate.State == "needs-answer"
+		open := candidate.State == domain.CandidatePending || candidate.State == domain.CandidateNeedsAnswer
 		if open && (candidateID == "" || candidate.ID == candidateID) {
 			return true
 		}
@@ -209,7 +209,7 @@ func (s *Service) run(turn domain.AgentTurn) {
 		if entries, err = s.finisher.CommitAgentTurn(turn, outcome); err == nil {
 			kinds := make([]string, 0, len(entries))
 			for _, e := range entries {
-				kinds = append(kinds, e.Kind)
+				kinds = append(kinds, string(e.Kind))
 			}
 			slog.Info("reply finished", "reply_id", turn.ID, "entries", len(entries), "kinds", strings.Join(kinds, ","), "duration_ms", time.Since(started).Milliseconds())
 			return

@@ -98,7 +98,7 @@ type recorder struct {
 	db port.UnitOfWork
 }
 
-func (r *recorder) end(turn domain.AgentTurn, state string) {
+func (r *recorder) end(turn domain.AgentTurn, state domain.TurnState) {
 	if r.db == nil {
 		return
 	}

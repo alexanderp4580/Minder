@@ -15,7 +15,7 @@ func (s *Service) Acknowledge(_ context.Context, id string, revision int) (out d
 		if e != nil {
 			return e
 		}
-		if c.Deleted || c.Revision != revision || c.Status != "needs-answer" {
+		if c.Deleted || c.Revision != revision || c.Status != domain.CaptureNeedsAnswer {
 			return domain.ErrConflict
 		}
 		c.CoverageAcknowledged = true
@@ -23,7 +23,7 @@ func (s *Service) Acknowledge(_ context.Context, id string, revision int) (out d
 		if e = tx.PutCapture(c); e != nil {
 			return e
 		}
-		out, e = tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: "capture", Text: "Review the email details.", Capture: &c})
+		out, e = tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: domain.EntryCapture, Text: "Review the email details.", Capture: &c})
 		return e
 	})
 	return
@@ -36,20 +36,20 @@ func (s *Service) Dismiss(ctx context.Context, id string, revision int) (out dom
 		if e != nil {
 			return e
 		}
-		if c.Deleted || c.Revision != revision || c.Status == "processing" || c.Status == "received" || c.Status == "reviewed" || c.Status == "failed" {
+		if c.Deleted || c.Revision != revision || c.Status == domain.CaptureProcessing || c.Status == domain.CaptureReceived || c.Status == domain.CaptureReviewed || c.Status == domain.CaptureFailed {
 			return domain.ErrConflict
 		}
 		for n := range c.Candidates {
 			candidate := &c.Candidates[n]
-			if candidate.State == "confirmed" || candidate.State == "discarded" {
+			if candidate.State == domain.CandidateConfirmed || candidate.State == domain.CandidateDiscarded {
 				continue
 			}
-			candidate.State = "discarded"
+			candidate.State = domain.CandidateDiscarded
 			if e = review.WithdrawPreview(tx, candidate.ChangeID); e != nil {
 				return e
 			}
 		}
-		c.Status = "reviewed"
+		c.Status = domain.CaptureReviewed
 		c.Questions = nil
 		if e = review.CloseQuestions(tx, c, "Questions dismissed."); e != nil {
 			return e
@@ -57,7 +57,7 @@ func (s *Service) Dismiss(ctx context.Context, id string, revision int) (out dom
 		if e = tx.PutCapture(c); e != nil {
 			return e
 		}
-		out, e = tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: "capture", Text: "Nothing to do. The email is kept.", Capture: &c})
+		out, e = tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: domain.EntryCapture, Text: "Nothing to do. The email is kept.", Capture: &c})
 		return e
 	})
 	return
@@ -69,11 +69,11 @@ func (s *Service) Retry(id string) (out domain.Entry, err error) {
 		if e != nil {
 			return e
 		}
-		if c.Deleted || c.Status != "failed" {
+		if c.Deleted || c.Status != domain.CaptureFailed {
 			return domain.ErrConflict
 		}
 		c.Revision++ // a new revision, so its push is not mistaken for the failure's
-		c.Status = "received"
+		c.Status = domain.CaptureReceived
 		c.Prepared = false
 		c.Attempts = 0
 		c.NextAt = 0
@@ -82,7 +82,7 @@ func (s *Service) Retry(id string) (out domain.Entry, err error) {
 		if e = tx.PutCapture(c); e != nil {
 			return e
 		}
-		out, e = tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: "capture", Text: "Retry queued.", Capture: &c})
+		out, e = tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: domain.EntryCapture, Text: "Retry queued.", Capture: &c})
 		return e
 	})
 	return

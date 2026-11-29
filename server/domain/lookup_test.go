@@ -79,7 +79,7 @@ func TestIsLookupReply(t *testing.T) {
 
 func TestEntryServesOptionsOnlyForAnOffer(t *testing.T) {
 	offer, _ := OfferText(Offer{LookupMaps, "SnowWorld Landgraaf"})
-	encoded := func(kind, text string) string {
+	encoded := func(kind EntryKind, text string) string {
 		b, err := json.Marshal(Entry{ID: "e", Kind: kind, Text: text})
 		if err != nil {
 			t.Fatal(err)

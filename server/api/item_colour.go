@@ -20,8 +20,8 @@ func colourBody(w http.ResponseWriter, r *http.Request, body any) error {
 }
 func (s *Server) itemColor(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ExpectedVersion int    `json:"expected_version"`
-		Color           string `json:"color"`
+		ExpectedVersion int              `json:"expected_version"`
+		Color           domain.ItemColor `json:"color"`
 	}
 	if err := colourBody(w, r, &body); err != nil {
 		fail(w, err)
@@ -31,7 +31,7 @@ func (s *Server) itemColor(w http.ResponseWriter, r *http.Request) {
 		fail(w, &domain.Invalid{Field: "color", Message: "Send the item version and a palette colour."})
 		return
 	}
-	entry, err := s.commands.Preview(domain.Proposal{Action: "update_item", ItemID: r.PathValue("id"), ExpectedVersion: body.ExpectedVersion, Color: body.Color})
+	entry, err := s.commands.Preview(domain.Proposal{Action: domain.ActionUpdateItem, ItemID: r.PathValue("id"), ExpectedVersion: body.ExpectedVersion, Color: body.Color})
 	if err != nil {
 		fail(w, err)
 		return
@@ -41,7 +41,7 @@ func (s *Server) itemColor(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) changeColor(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Color string `json:"color"`
+		Color domain.ItemColor `json:"color"`
 	}
 	if err := colourBody(w, r, &body); err != nil {
 		fail(w, err)

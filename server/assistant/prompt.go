@@ -83,18 +83,18 @@ func systemPromptParts(now time.Time, lists []string, profiles []domain.Profile,
 // reviewSummary names an open review so the agent can reach its source after the card has left
 // the recent history. inspect_review gives the full candidates.
 type reviewSummary struct {
-	SourceID   string             `json:"source_id"`
-	Kind       string             `json:"kind"`
-	Label      string             `json:"label,omitempty"`
-	Revision   int                `json:"revision"`
-	Status     string             `json:"status"`
-	Candidates []candidateSummary `json:"candidates"`
+	SourceID   string               `json:"source_id"`
+	Kind       domain.SourceKind    `json:"kind"`
+	Label      string               `json:"label,omitempty"`
+	Revision   int                  `json:"revision"`
+	Status     domain.CaptureStatus `json:"status"`
+	Candidates []candidateSummary   `json:"candidates"`
 }
 type candidateSummary struct {
-	ID       string `json:"id"`
-	Revision int    `json:"revision"`
-	State    string `json:"state"`
-	Title    string `json:"title"`
+	ID       string                `json:"id"`
+	Revision int                   `json:"revision"`
+	State    domain.CandidateState `json:"state"`
+	Title    string                `json:"title"`
 }
 
 func summarizeReview(c domain.Capture) reviewSummary {

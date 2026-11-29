@@ -18,7 +18,7 @@ func HasOpenQuestions(c domain.Capture) bool {
 		return true
 	}
 	for _, candidate := range c.Candidates {
-		if candidate.State == "needs-answer" && candidate.Question != "" {
+		if candidate.State == domain.CandidateNeedsAnswer && candidate.Question != "" {
 			return true
 		}
 	}
@@ -49,7 +49,7 @@ func CloseQuestions(tx port.Transaction, c domain.Capture, text string) error {
 		if entry.Kind != "question" {
 			continue
 		}
-		entry.Kind, entry.Text, entry.Capture = "minder", text, nil
+		entry.Kind, entry.Text, entry.Capture = domain.EntryMinder, text, nil
 		if _, err = tx.PutEntry(entry); err != nil {
 			return err
 		}

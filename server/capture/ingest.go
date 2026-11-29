@@ -47,9 +47,9 @@ func (s *Service) Ingest(ctx context.Context, envelope domain.CaptureEnvelope, r
 		if e != nil {
 			return e
 		}
-		c := domain.Capture{ID: id, Status: "received", Revision: 1, Sender: envelope.From, ReceivedAt: time.Now().UTC().Format(time.RFC3339), Attachments: []domain.CaptureAttachment{{ID: "original", Name: "original.eml", MediaType: "message/rfc822", Size: n, SHA256: id}}, Candidates: []domain.CaptureCandidate{}, Coverage: []domain.CaptureCoverage{}}
+		c := domain.Capture{ID: id, Status: domain.CaptureReceived, Revision: 1, Sender: envelope.From, ReceivedAt: time.Now().UTC().Format(time.RFC3339), Attachments: []domain.CaptureAttachment{{ID: "original", Name: "original.eml", MediaType: "message/rfc822", Size: n, SHA256: id}}, Candidates: []domain.CaptureCandidate{}, Coverage: []domain.CaptureCoverage{}}
 		c.EntryID = domain.NewID()
-		if _, e = tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: "capture", Text: "Email received. Processing.", Capture: &c}); e != nil {
+		if _, e = tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: domain.EntryCapture, Text: "Email received. Processing.", Capture: &c}); e != nil {
 			return e
 		}
 		if e = tx.PutSource(domain.SourceRef{ID: id, Kind: domain.SourceEmail, EntryID: c.EntryID, CaptureID: id, Sender: envelope.From, CreatedAt: c.ReceivedAt}); e != nil {

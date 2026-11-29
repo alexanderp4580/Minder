@@ -25,7 +25,7 @@ func (s *Service) ReadSource(ctx context.Context, id string) (domain.SourceDocum
 			return err
 		}
 		// Owner text that was never reviewed has no record of its own; the chat entry is the source.
-		if entry, err = tx.Entry(id); err != nil || entry.Kind != "user" {
+		if entry, err = tx.Entry(id); err != nil || entry.Kind != domain.EntryUser {
 			return domain.ErrNotFound
 		}
 		return nil
@@ -56,7 +56,7 @@ func chatDocument(ref domain.SourceRef, entry domain.Entry) (domain.SourceDocume
 	return domain.SourceDocument{Source: ref, Document: domain.CaptureDocument{
 		CaptureID: ref.CaptureID, Subject: ref.Label, OriginalDate: entry.CreatedAt,
 		Parts: []domain.CapturePart{part}, Attachments: []domain.CaptureAttachment{},
-		Coverage: []domain.CaptureCoverage{{Part: "text", Status: "parsed"}},
+		Coverage: []domain.CaptureCoverage{{Part: "text", Status: domain.CoverageParsed}},
 	}}, nil
 }
 

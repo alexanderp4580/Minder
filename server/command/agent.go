@@ -92,14 +92,14 @@ func (w *turnWriter) apply(turn domain.AgentTurn, outcome domain.AgentOutcome) e
 		if !ok {
 			return &domain.Invalid{Field: "request", Message: "The lookup had no kind or nothing to search for. Try again."}
 		}
-		_, err := w.put(domain.Entry{Kind: "minder", Text: text})
+		_, err := w.put(domain.Entry{Kind: domain.EntryMinder, Text: text})
 		return err
 	}
 	if outcome.Review == nil && turn.Kind == domain.TurnSourceArrival {
 		return w.closeEmptyArrival(turn, outcome.Text)
 	}
 	if outcome.Text != "" {
-		if _, err := w.put(domain.Entry{Kind: "minder", Text: outcome.Text}); err != nil {
+		if _, err := w.put(domain.Entry{Kind: domain.EntryMinder, Text: outcome.Text}); err != nil {
 			return err
 		}
 	}
@@ -133,14 +133,14 @@ func (w *turnWriter) closeEmptyArrival(turn domain.AgentTurn, text string) error
 	if c.Deleted || c.Revision != turn.ExpectedRevision {
 		return domain.ErrConflict
 	}
-	if _, err = w.put(domain.Entry{Kind: "minder", Text: text}); err != nil {
+	if _, err = w.put(domain.Entry{Kind: domain.EntryMinder, Text: text}); err != nil {
 		return err
 	}
-	c.Status = "reviewed"
+	c.Status = domain.CaptureReviewed
 	if err = w.tx.PutCapture(c); err != nil {
 		return err
 	}
-	_, err = w.tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: "capture", Text: "Nothing to do. The email is kept.", Capture: &c})
+	_, err = w.tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: domain.EntryCapture, Text: "Nothing to do. The email is kept.", Capture: &c})
 	return err
 }
 
@@ -157,7 +157,7 @@ func (c *Service) FailAgentTurn(turn domain.AgentTurn, cause error) error {
 		if stored.Kind == domain.TurnSourceArrival {
 			err = failSource(tx, stored, cause)
 		} else {
-			_, err = tx.PutEntry(domain.Entry{ID: stored.ID, Kind: "error", Text: stored.Error})
+			_, err = tx.PutEntry(domain.Entry{ID: stored.ID, Kind: domain.EntryError, Text: stored.Error})
 		}
 		if err != nil {
 			return err

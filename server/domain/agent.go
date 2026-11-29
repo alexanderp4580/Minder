@@ -2,34 +2,38 @@ package domain
 
 import "fmt"
 
-// Agent turn kinds say what woke the agent.
+// TurnKind says what woke the agent.
+type TurnKind string
+
 const (
-	TurnOwner         = "owner"          // a typed message
-	TurnSourceArrival = "source_arrival" // a prepared email waits for review
-	TurnReviewReply   = "review_reply"   // a quick reply to an open review question
+	TurnOwner         TurnKind = "owner"          // a typed message
+	TurnSourceArrival TurnKind = "source_arrival" // a prepared email waits for review
+	TurnReviewReply   TurnKind = "review_reply"   // a quick reply to an open review question
 )
 
-// Agent turn states. A turn ends as done or failed and is never run again.
+// TurnState is the life of a turn. A turn ends as done or failed and is never run again.
+type TurnState string
+
 const (
-	TurnQueued = "queued"
-	TurnActive = "active"
-	TurnDone   = "done"
-	TurnFailed = "failed"
+	TurnQueued TurnState = "queued"
+	TurnActive TurnState = "active"
+	TurnDone   TurnState = "done"
+	TurnFailed TurnState = "failed"
 )
 
 // AgentTurn is one accepted piece of work for the agent. Its text stays on the retained
 // chat entry or source; the turn only points at it.
 type AgentTurn struct {
-	ID               string `json:"id"`
-	Kind             string `json:"kind"`
-	EntryID          string `json:"entry_id,omitempty"`
-	SourceID         string `json:"source_id,omitempty"`
-	CandidateID      string `json:"candidate_id,omitempty"`
-	ExpectedRevision int    `json:"expected_revision,omitempty"`
-	State            string `json:"state"`
-	CreatedAt        string `json:"created_at"`
-	LeaseUntil       int64  `json:"lease_until,omitempty"`
-	Error            string `json:"error,omitempty"`
+	ID               string    `json:"id"`
+	Kind             TurnKind  `json:"kind"`
+	EntryID          string    `json:"entry_id,omitempty"`
+	SourceID         string    `json:"source_id,omitempty"`
+	CandidateID      string    `json:"candidate_id,omitempty"`
+	ExpectedRevision int       `json:"expected_revision,omitempty"`
+	State            TurnState `json:"state"`
+	CreatedAt        string    `json:"created_at"`
+	LeaseUntil       int64     `json:"lease_until,omitempty"`
+	Error            string    `json:"error,omitempty"`
 	// EntryIDs are the chat entries the finished turn wrote, so a repeated commit can return them.
 	EntryIDs []string `json:"entry_ids,omitempty"`
 }

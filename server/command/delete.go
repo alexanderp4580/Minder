@@ -22,7 +22,7 @@ func previewItemDeletion(t port.Transaction, p domain.Proposal) (domain.Entry, e
 		fields = append(fields, domain.Field{Name: "reminders", Old: "Scheduled", New: "Removed"})
 	}
 	if r := item.Recurrence; r != nil {
-		repeats := "Repeats " + r.Every
+		repeats := "Repeats " + string(r.Every)
 		if r.Interval > 1 {
 			repeats += fmt.Sprintf(", every %d", r.Interval)
 		}
@@ -34,11 +34,11 @@ func previewItemDeletion(t port.Transaction, p domain.Proposal) (domain.Entry, e
 		fields = append(fields, domain.Field{Name: "email source", Old: "Original email and attachments", New: "Deleted unless another item uses it"})
 	}
 	id := domain.NewID()
-	entry, e := t.PutEntry(domain.Entry{Kind: "preview", Text: "Delete this item and its data. Undo restores the item and its reminders, not its chat cards or email source.", Change: &domain.Change{ID: id, Action: "delete_item", ItemTitle: item.Title, Fields: fields, State: "pending"}})
+	entry, e := t.PutEntry(domain.Entry{Kind: domain.EntryPreview, Text: "Delete this item and its data. Undo restores the item and its reminders, not its chat cards or email source.", Change: &domain.Change{ID: id, Action: domain.ActionDeleteItem, ItemTitle: item.Title, Fields: fields, State: domain.ChangePending}})
 	if e != nil {
 		return entry, e
 	}
-	return entry, t.PutPending(domain.Pending{ID: id, Proposal: p, Before: &item, After: item, State: "pending", EntryID: entry.ID})
+	return entry, t.PutPending(domain.Pending{ID: id, Proposal: p, Before: &item, After: item, State: domain.ChangePending, EntryID: entry.ID})
 }
 
 // confirmItemDeletion removes the item and its data in the caller's transaction.
@@ -65,14 +65,14 @@ func confirmItemDeletion(t port.Transaction, p *domain.Pending, out *domain.Entr
 		if c.Deleted {
 			continue
 		}
-		if e = t.PutCapture(domain.Capture{ID: c.ID, Deleted: true, Revision: c.Revision + 1, Status: "reviewed", EntryID: c.EntryID}); e != nil {
+		if e = t.PutCapture(domain.Capture{ID: c.ID, Deleted: true, Revision: c.Revision + 1, Status: domain.CaptureReviewed, EntryID: c.EntryID}); e != nil {
 			return e
 		}
 		if e = t.RedactCapture(c.ID); e != nil {
 			return e
 		}
 	}
-	audit := domain.Audit{ID: domain.NewID(), Before: p.Before, After: *p.Before, Actor: "agent", ItemDeleted: true}
+	audit := domain.Audit{ID: domain.NewID(), Before: p.Before, After: *p.Before, Actor: domain.ActorAgent, ItemDeleted: true}
 	if e = t.PutAudit(audit); e != nil {
 		return e
 	}
@@ -80,15 +80,15 @@ func confirmItemDeletion(t port.Transaction, p *domain.Pending, out *domain.Entr
 	if e != nil {
 		return e
 	}
-	preview.Change.State = "confirmed"
+	preview.Change.State = domain.ChangeConfirmed
 	if _, e = t.PutEntry(preview); e != nil {
 		return e
 	}
-	*out, e = t.PutEntry(domain.Entry{Kind: "result", Text: "Deleted: " + current.Title + ".", Change: &domain.Change{ID: p.ID, Action: "delete_item", ItemTitle: current.Title, State: "confirmed", UndoID: audit.ID, RemovedEntryIDs: purged.EntryIDs}})
+	*out, e = t.PutEntry(domain.Entry{Kind: domain.EntryResult, Text: "Deleted: " + current.Title + ".", Change: &domain.Change{ID: p.ID, Action: domain.ActionDeleteItem, ItemTitle: current.Title, State: domain.ChangeConfirmed, UndoID: audit.ID, RemovedEntryIDs: purged.EntryIDs}})
 	if e != nil {
 		return e
 	}
-	p.State = "confirmed"
+	p.State = domain.ChangeConfirmed
 	p.ResultID = out.ID
 	return t.PutPending(*p)
 }
@@ -108,6 +108,6 @@ func undoItemDeletion(t port.Transaction, a *domain.Audit, out *domain.Entry) er
 		return e
 	}
 	var e error
-	*out, e = t.PutEntry(domain.Entry{Kind: "result", Text: "Undone: " + a.Before.Title + "."})
+	*out, e = t.PutEntry(domain.Entry{Kind: domain.EntryResult, Text: "Undone: " + a.Before.Title + "."})
 	return e
 }

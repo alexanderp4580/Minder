@@ -32,17 +32,17 @@ type Detail struct {
 }
 
 type Item struct {
-	Color            string   `json:"color,omitempty"`
-	LocationKind     string   `json:"location_kind,omitempty"`
-	DateEnd          string   `json:"date_end,omitempty"`
-	Details          []Detail `json:"details,omitempty"`
-	Phone            string   `json:"phone,omitempty"`
-	Email            string   `json:"email,omitempty"`
-	Website          string   `json:"website,omitempty"`
-	BookingReference string   `json:"booking_reference,omitempty"`
+	Color            ItemColor    `json:"color,omitempty"`
+	LocationKind     LocationKind `json:"location_kind,omitempty"`
+	DateEnd          DateEnd      `json:"date_end,omitempty"`
+	Details          []Detail     `json:"details,omitempty"`
+	Phone            string       `json:"phone,omitempty"`
+	Email            string       `json:"email,omitempty"`
+	Website          string       `json:"website,omitempty"`
+	BookingReference string       `json:"booking_reference,omitempty"`
 
 	SourceIDs     []string `json:"source_ids,omitempty"`
-	Kind          string   `json:"kind,omitempty"`
+	Kind          ItemKind `json:"kind,omitempty"`
 	EndAt         string   `json:"end_at,omitempty"`
 	StartTimezone string   `json:"start_timezone,omitempty"`
 	EndTimezone   string   `json:"end_timezone,omitempty"`
@@ -62,7 +62,7 @@ type Item struct {
 	ReminderOffsets []int       `json:"reminder_offsets_minutes,omitempty"`
 	ID              string      `json:"id"`
 	Title           string      `json:"title"`
-	Status          string      `json:"status"`
+	Status          ItemStatus  `json:"status"`
 	DueAt           string      `json:"due_at,omitempty"`
 	Timezone        string      `json:"timezone"`
 	Notes           string      `json:"notes,omitempty"`
@@ -72,15 +72,15 @@ type Item struct {
 	CompletedAt     string      `json:"completed_at,omitempty"`
 }
 type Proposal struct {
-	Color            string   `json:"color,omitempty"`
-	LocationKind     string   `json:"location_kind,omitempty"`
-	DateEnd          string   `json:"date_end,omitempty"`
-	Details          []Detail `json:"details,omitempty"`
-	ClearDetails     bool     `json:"clear_details,omitempty"`
-	Phone            string   `json:"phone,omitempty"`
-	Email            string   `json:"email,omitempty"`
-	Website          string   `json:"website,omitempty"`
-	BookingReference string   `json:"booking_reference,omitempty"`
+	Color            ItemColor    `json:"color,omitempty"`
+	LocationKind     LocationKind `json:"location_kind,omitempty"`
+	DateEnd          DateEnd      `json:"date_end,omitempty"`
+	Details          []Detail     `json:"details,omitempty"`
+	ClearDetails     bool         `json:"clear_details,omitempty"`
+	Phone            string       `json:"phone,omitempty"`
+	Email            string       `json:"email,omitempty"`
+	Website          string       `json:"website,omitempty"`
+	BookingReference string       `json:"booking_reference,omitempty"`
 
 	ClearPhone            bool `json:"clear_phone,omitempty"`
 	ClearEmail            bool `json:"clear_email,omitempty"`
@@ -91,13 +91,13 @@ type Proposal struct {
 	CandidateID     string `json:"candidate_id,omitempty"`
 	CaptureRevision int    `json:"capture_revision,omitempty"`
 
-	Kind          string `json:"kind,omitempty"`
-	EndAt         string `json:"end_at,omitempty"`
-	StartTimezone string `json:"start_timezone,omitempty"`
-	EndTimezone   string `json:"end_timezone,omitempty"`
-	StartDate     string `json:"start_date,omitempty"`
-	EndDate       string `json:"end_date,omitempty"`
-	DueDate       string `json:"due_date,omitempty"`
+	Kind          ItemKind `json:"kind,omitempty"`
+	EndAt         string   `json:"end_at,omitempty"`
+	StartTimezone string   `json:"start_timezone,omitempty"`
+	EndTimezone   string   `json:"end_timezone,omitempty"`
+	StartDate     string   `json:"start_date,omitempty"`
+	EndDate       string   `json:"end_date,omitempty"`
+	DueDate       string   `json:"due_date,omitempty"`
 
 	ClearEnd           bool `json:"clear_end,omitempty"`
 	ClearStartDate     bool `json:"clear_start_date,omitempty"`
@@ -106,40 +106,40 @@ type Proposal struct {
 	ClearStartTimezone bool `json:"clear_start_timezone,omitempty"`
 	ClearEndTimezone   bool `json:"clear_end_timezone,omitempty"`
 
-	StartAt              string      `json:"start_at,omitempty"`
-	ClearStart           bool        `json:"clear_start,omitempty"`
-	DurationMinutes      int         `json:"duration_minutes,omitempty"`
-	ClearDuration        bool        `json:"clear_duration,omitempty"`
-	Priority             int         `json:"priority,omitempty"`
-	ClearPriority        bool        `json:"clear_priority,omitempty"`
-	Location             string      `json:"location,omitempty"`
-	ClearLocation        bool        `json:"clear_location,omitempty"`
-	List                 string      `json:"list,omitempty"`
-	ClearList            bool        `json:"clear_list,omitempty"`
-	Profile              string      `json:"profile,omitempty"`
-	ClearProfile         bool        `json:"clear_profile,omitempty"`
-	Recurrence           *Recurrence `json:"recurrence,omitempty"`
-	ClearRecurrence      bool        `json:"clear_recurrence,omitempty"`
-	ProfileID            string      `json:"profile_id,omitempty"`
-	ProfileName          string      `json:"profile_name,omitempty"`
-	ProfileRemindBefore  *int        `json:"profile_remind_before_minutes,omitempty"`
-	ProfileNag           *int        `json:"profile_nag_minutes,omitempty"`
-	RemindAt             string      `json:"remind_at,omitempty"`
-	NagMinutes           int         `json:"nag_minutes,omitempty"`
-	ClearReminder        bool        `json:"clear_reminder,omitempty"`
-	ReminderOffsets      []int       `json:"reminder_offsets_minutes,omitempty"`
-	ClearReminderOffsets bool        `json:"clear_reminder_offsets,omitempty"`
-	ClearNag             bool        `json:"clear_nag,omitempty"`
-	Action               string      `json:"action"`
-	Status               string      `json:"status,omitempty"`
-	ItemID               string      `json:"item_id,omitempty"`
-	ExpectedVersion      int         `json:"expected_version,omitempty"`
-	Title                string      `json:"title,omitempty"`
-	DueAt                string      `json:"due_at,omitempty"`
-	Timezone             string      `json:"timezone,omitempty"`
-	Notes                string      `json:"notes,omitempty"`
-	ClearDue             bool        `json:"clear_due,omitempty"`
-	ClearNotes           bool        `json:"clear_notes,omitempty"`
+	StartAt              string       `json:"start_at,omitempty"`
+	ClearStart           bool         `json:"clear_start,omitempty"`
+	DurationMinutes      int          `json:"duration_minutes,omitempty"`
+	ClearDuration        bool         `json:"clear_duration,omitempty"`
+	Priority             int          `json:"priority,omitempty"`
+	ClearPriority        bool         `json:"clear_priority,omitempty"`
+	Location             string       `json:"location,omitempty"`
+	ClearLocation        bool         `json:"clear_location,omitempty"`
+	List                 string       `json:"list,omitempty"`
+	ClearList            bool         `json:"clear_list,omitempty"`
+	Profile              string       `json:"profile,omitempty"`
+	ClearProfile         bool         `json:"clear_profile,omitempty"`
+	Recurrence           *Recurrence  `json:"recurrence,omitempty"`
+	ClearRecurrence      bool         `json:"clear_recurrence,omitempty"`
+	ProfileID            string       `json:"profile_id,omitempty"`
+	ProfileName          string       `json:"profile_name,omitempty"`
+	ProfileRemindBefore  *int         `json:"profile_remind_before_minutes,omitempty"`
+	ProfileNag           *int         `json:"profile_nag_minutes,omitempty"`
+	RemindAt             string       `json:"remind_at,omitempty"`
+	NagMinutes           int          `json:"nag_minutes,omitempty"`
+	ClearReminder        bool         `json:"clear_reminder,omitempty"`
+	ReminderOffsets      []int        `json:"reminder_offsets_minutes,omitempty"`
+	ClearReminderOffsets bool         `json:"clear_reminder_offsets,omitempty"`
+	ClearNag             bool         `json:"clear_nag,omitempty"`
+	Action               ChangeAction `json:"action"`
+	Status               ItemStatus   `json:"status,omitempty"`
+	ItemID               string       `json:"item_id,omitempty"`
+	ExpectedVersion      int          `json:"expected_version,omitempty"`
+	Title                string       `json:"title,omitempty"`
+	DueAt                string       `json:"due_at,omitempty"`
+	Timezone             string       `json:"timezone,omitempty"`
+	Notes                string       `json:"notes,omitempty"`
+	ClearDue             bool         `json:"clear_due,omitempty"`
+	ClearNotes           bool         `json:"clear_notes,omitempty"`
 }
 type Field struct {
 	Name string `json:"name"`
@@ -147,13 +147,13 @@ type Field struct {
 	New  string `json:"new,omitempty"`
 }
 type Change struct {
-	Color     string  `json:"color,omitempty"`
-	ID        string  `json:"id"`
-	Action    string  `json:"action"`
-	ItemTitle string  `json:"item_title"`
-	Fields    []Field `json:"fields"`
-	State     string  `json:"state"`
-	UndoID    string  `json:"undo_id,omitempty"`
+	Color     ItemColor    `json:"color,omitempty"`
+	ID        string       `json:"id"`
+	Action    ChangeAction `json:"action"`
+	ItemTitle string       `json:"item_title"`
+	Fields    []Field      `json:"fields"`
+	State     ChangeState  `json:"state"`
+	UndoID    string       `json:"undo_id,omitempty"`
 
 	ReminderOffsets []int `json:"reminder_offsets_minutes,omitempty"`
 	ReminderChoices []int `json:"reminder_choices_minutes,omitempty"`
@@ -169,7 +169,7 @@ type Entry struct {
 	Reminder  *Reminder `json:"reminder,omitempty"`
 	ID        string    `json:"id"`
 	Cursor    int64     `json:"cursor"`
-	Kind      string    `json:"kind"`
+	Kind      EntryKind `json:"kind"`
 	Text      string    `json:"text"`
 	CreatedAt string    `json:"created_at"`
 	Change    *Change   `json:"change,omitempty"`
@@ -183,7 +183,7 @@ type Pending struct {
 	Proposal      Proposal
 	Before        *Item
 	After         Item
-	State         string
+	State         ChangeState
 	EntryID       string
 	ResultID      string
 }
@@ -197,7 +197,7 @@ type Audit struct {
 	Before        *Item
 	After         Item
 	Undone        bool
-	Actor         string
+	Actor         Actor
 }
 
 func Now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
@@ -287,9 +287,7 @@ func Validate(i *Item) error {
 	if e := validateRecurrence(i); e != nil {
 		return e
 	}
-	switch i.Status {
-	case "open", "in_progress", "done", "cancelled":
-	default:
+	if !i.Status.Valid() {
 		return &Invalid{"status", "Use open, in progress, done or cancelled."}
 	}
 	return nil
@@ -297,10 +295,10 @@ func Validate(i *Item) error {
 
 // Reminder identifies one firing, so stale notification actions cannot alter a newer firing.
 type Reminder struct {
-	ID          string `json:"id"`
-	ItemID      string `json:"item_id"`
-	Title       string `json:"title"`
-	ScheduledAt string `json:"scheduled_at"`
-	State       string `json:"state"`
-	Late        bool   `json:"late"`
+	ID          string        `json:"id"`
+	ItemID      string        `json:"item_id"`
+	Title       string        `json:"title"`
+	ScheduledAt string        `json:"scheduled_at"`
+	State       ReminderState `json:"state"`
+	Late        bool          `json:"late"`
 }

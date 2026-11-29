@@ -24,13 +24,13 @@ func validateCaptureRevision(tx port.Transaction, p domain.Proposal) error {
 		return domain.ErrConflict
 	}
 	for _, candidate := range c.Candidates {
-		if candidate.ID == p.CandidateID && candidate.Revision == p.CaptureRevision && candidate.State == "pending" {
+		if candidate.ID == p.CandidateID && candidate.Revision == p.CaptureRevision && candidate.State == domain.CandidatePending {
 			return nil
 		}
 	}
 	return domain.ErrConflict
 }
-func updateCaptureCandidate(tx port.Transaction, p domain.Pending, state string) error {
+func updateCaptureCandidate(tx port.Transaction, p domain.Pending, state domain.CandidateState) error {
 	if p.Proposal.CaptureID == "" {
 		return nil
 	}
@@ -42,7 +42,7 @@ func updateCaptureCandidate(tx port.Transaction, p domain.Pending, state string)
 		candidate := &c.Candidates[n]
 		if candidate.ID == p.Proposal.CandidateID && candidate.Revision == p.Proposal.CaptureRevision {
 			candidate.State = state
-			if state == "confirmed" {
+			if state == domain.CandidateConfirmed {
 				candidate.ItemID = p.After.ID
 				if e = tx.LinkSource(p.After.ID, c.ID); e != nil {
 					return e
@@ -54,7 +54,7 @@ func updateCaptureCandidate(tx port.Transaction, p domain.Pending, state string)
 		return e
 	}
 	if text, done := review.Summary(c); done {
-		if _, e = tx.PutEntry(domain.Entry{Kind: "minder", Text: text}); e != nil {
+		if _, e = tx.PutEntry(domain.Entry{Kind: domain.EntryMinder, Text: text}); e != nil {
 			return e
 		}
 	}
@@ -62,7 +62,7 @@ func updateCaptureCandidate(tx port.Transaction, p domain.Pending, state string)
 	if e = tx.PutCapture(c); e != nil {
 		return e
 	}
-	_, e = tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: "capture", Text: "Email review updated.", Capture: &c})
+	_, e = tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: domain.EntryCapture, Text: "Email review updated.", Capture: &c})
 	return e
 }
 
@@ -75,11 +75,11 @@ func previewCaptureDeletion(tx port.Transaction, p domain.Proposal) (domain.Entr
 		return domain.Entry{}, domain.ErrConflict
 	}
 	id := domain.NewID()
-	entry, e := tx.PutEntry(domain.Entry{Kind: "preview", Text: "Delete the original email and attachments. Confirmed items remain. Undo cannot restore the source; older backups keep their copies until expiry.", Change: &domain.Change{ID: id, Action: "delete_capture", ItemTitle: "Email source", State: "pending", Fields: []domain.Field{{Name: "source", Old: "Original email and attachments", New: "Deleted"}}}})
+	entry, e := tx.PutEntry(domain.Entry{Kind: domain.EntryPreview, Text: "Delete the original email and attachments. Confirmed items remain. Undo cannot restore the source; older backups keep their copies until expiry.", Change: &domain.Change{ID: id, Action: domain.ActionDeleteCapture, ItemTitle: "Email source", State: domain.ChangePending, Fields: []domain.Field{{Name: "source", Old: "Original email and attachments", New: "Deleted"}}}})
 	if e != nil {
 		return entry, e
 	}
-	return entry, tx.PutPending(domain.Pending{ID: id, Proposal: p, BeforeCapture: &c, State: "pending", EntryID: entry.ID})
+	return entry, tx.PutPending(domain.Pending{ID: id, Proposal: p, BeforeCapture: &c, State: domain.ChangePending, EntryID: entry.ID})
 }
 func confirmCaptureDeletion(tx port.Transaction, p *domain.Pending, out *domain.Entry) error {
 	c, e := tx.Capture(p.Proposal.CaptureID)
@@ -89,14 +89,14 @@ func confirmCaptureDeletion(tx port.Transaction, p *domain.Pending, out *domain.
 	if c.Deleted || c.Revision != p.Proposal.ExpectedVersion {
 		return domain.ErrConflict
 	}
-	tombstone := domain.Capture{ID: c.ID, Deleted: true, Revision: c.Revision + 1, Status: "reviewed", EntryID: c.EntryID}
+	tombstone := domain.Capture{ID: c.ID, Deleted: true, Revision: c.Revision + 1, Status: domain.CaptureReviewed, EntryID: c.EntryID}
 	if e = tx.PutCapture(tombstone); e != nil {
 		return e
 	}
 	if e = tx.RedactCapture(c.ID); e != nil {
 		return e
 	}
-	audit := domain.Audit{ID: domain.NewID(), Actor: "owner", DeletedCaptureID: c.ID}
+	audit := domain.Audit{ID: domain.NewID(), Actor: domain.ActorOwner, DeletedCaptureID: c.ID}
 	if e = tx.PutAudit(audit); e != nil {
 		return e
 	}
@@ -104,15 +104,15 @@ func confirmCaptureDeletion(tx port.Transaction, p *domain.Pending, out *domain.
 	if e != nil {
 		return e
 	}
-	preview.Change.State = "confirmed"
+	preview.Change.State = domain.ChangeConfirmed
 	if _, e = tx.PutEntry(preview); e != nil {
 		return e
 	}
-	*out, e = tx.PutEntry(domain.Entry{Kind: "result", Text: "Email source deleted. Confirmed items remain.", Change: &domain.Change{ID: p.ID, Action: "delete_capture", ItemTitle: "Email source", State: "confirmed"}})
+	*out, e = tx.PutEntry(domain.Entry{Kind: domain.EntryResult, Text: "Email source deleted. Confirmed items remain.", Change: &domain.Change{ID: p.ID, Action: domain.ActionDeleteCapture, ItemTitle: "Email source", State: domain.ChangeConfirmed}})
 	if e != nil {
 		return e
 	}
-	p.State = "confirmed"
+	p.State = domain.ChangeConfirmed
 	p.ResultID = out.ID
 	p.BeforeCapture = nil
 	return tx.PutPending(*p)

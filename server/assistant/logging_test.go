@@ -105,7 +105,7 @@ func TestReplyLogsEachStageAndTheOutcome(t *testing.T) {
 		t.Fatal(e)
 	}
 	start := first(logs(), "assistant reply started")
-	if start == nil || start["trace_id"] != "reply-1" || start["kind"] != domain.TurnOwner || start["items_total"] != float64(0) || start["prompt_bytes"] == nil || start["month_cost_eur"] == nil {
+	if start == nil || start["trace_id"] != "reply-1" || start["kind"] != string(domain.TurnOwner) || start["items_total"] != float64(0) || start["prompt_bytes"] == nil || start["month_cost_eur"] == nil {
 		t.Fatalf("start log incomplete: %v", start)
 	}
 	if r := first(logs(), "usage reserved"); r == nil || r["reservation_id"] == "" || r["amount_eur"] == nil {
@@ -115,7 +115,7 @@ func TestReplyLogsEachStageAndTheOutcome(t *testing.T) {
 		t.Fatalf("settlement not logged: %v", r)
 	}
 	done := first(logs(), "assistant reply finished")
-	if done == nil || done["proposals"] != float64(1) || done["rounds"] != float64(1) || done["kind"] != domain.TurnOwner || done["duration_ms"] == nil || done["trace_id"] != "reply-1" {
+	if done == nil || done["proposals"] != float64(1) || done["rounds"] != float64(1) || done["kind"] != string(domain.TurnOwner) || done["duration_ms"] == nil || done["trace_id"] != "reply-1" {
 		t.Fatalf("outcome not logged: %v", done)
 	}
 	for _, l := range logs() {

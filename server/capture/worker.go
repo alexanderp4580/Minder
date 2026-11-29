@@ -136,7 +136,7 @@ func (s *Service) ProcessNext(ctx context.Context, now time.Time) error {
 		if e = tx.PutSource(ref); e != nil {
 			return e
 		}
-		if _, e = tx.PutEntry(domain.Entry{ID: current.EntryID, Kind: "capture", Text: "Reading the email.", Capture: &current}); e != nil {
+		if _, e = tx.PutEntry(domain.Entry{ID: current.EntryID, Kind: domain.EntryCapture, Text: "Reading the email.", Capture: &current}); e != nil {
 			return e
 		}
 		return tx.PutAgentTurn(domain.ArrivalTurn(current.ID, current.Revision))
@@ -245,7 +245,7 @@ func (s *Service) releaseClaim(claim domain.Capture) error {
 		if current.Deleted || current.Revision != claim.Revision || current.LeaseUntil != claim.LeaseUntil {
 			return nil
 		}
-		current.Status = "received"
+		current.Status = domain.CaptureReceived
 		current.LeaseUntil = 0
 		current.NextAt = 0
 		return tx.PutCapture(current)

@@ -160,7 +160,7 @@ func (s *Server) deleteCapture(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	entry, e := commands.Preview(domain.Proposal{Action: "delete_capture", CaptureID: r.PathValue("id"), ExpectedVersion: body.Revision})
+	entry, e := commands.Preview(domain.Proposal{Action: domain.ActionDeleteCapture, CaptureID: r.PathValue("id"), ExpectedVersion: body.Revision})
 	if e != nil {
 		fail(w, e)
 		return

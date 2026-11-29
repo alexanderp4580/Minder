@@ -12,12 +12,12 @@ import (
 // AddTask creates an open, undated task for the board. It needs no preview and writes no chat entry.
 func (c *Service) AddTask(title string) (domain.Item, error) {
 	now := domain.Now()
-	item := domain.Item{ID: domain.NewID(), Title: strings.TrimSpace(title), Status: "open", Kind: "task", Version: 1, CreatedAt: now, UpdatedAt: now}
+	item := domain.Item{ID: domain.NewID(), Title: strings.TrimSpace(title), Status: domain.ItemOpen, Kind: domain.KindTask, Version: 1, CreatedAt: now, UpdatedAt: now}
 	err := c.repository.Transact(func(t port.Transaction) error {
 		if e := domain.Validate(&item); e != nil {
 			return e
 		}
-		_, e := saveItem(t, nil, item, "owner")
+		_, e := saveItem(t, nil, item, domain.ActorOwner)
 		return e
 	})
 	if err != nil {
@@ -30,12 +30,12 @@ func (c *Service) AddTask(title string) (domain.Item, error) {
 
 // MoveTask sets the status of a task on the board. It needs the current version, writes an
 // audit row and no chat entry, and leaves a task with a date to the calendar.
-func (c *Service) MoveTask(id string, version int, status string) (domain.Item, error) {
+func (c *Service) MoveTask(id string, version int, status domain.ItemStatus) (domain.Item, error) {
 	if !domain.ValidBoardStatus(status) {
 		return domain.Item{}, &domain.Invalid{Field: "status", Message: "Use open, in progress or done."}
 	}
 	var after domain.Item
-	from := ""
+	var from domain.ItemStatus
 	err := c.repository.Transact(func(t port.Transaction) error {
 		i, e := t.Item(id)
 		if e != nil {
@@ -45,7 +45,7 @@ func (c *Service) MoveTask(id string, version int, status string) (domain.Item, 
 			return domain.ErrConflict
 		}
 		if !domain.OnBoard(i) {
-			if i.Status == "cancelled" {
+			if i.Status == domain.ItemCancelled {
 				return &domain.Invalid{Field: "status", Message: "This task was cancelled."}
 			}
 			return &domain.Invalid{Field: "status", Message: "This task is on the calendar."}
@@ -57,18 +57,18 @@ func (c *Service) MoveTask(id string, version int, status string) (domain.Item, 
 		after.Status = status
 		after.Version++
 		after.UpdatedAt = domain.Now()
-		if status == "done" {
+		if status == domain.ItemDone {
 			after.CompletedAt = after.UpdatedAt
 		} else {
 			after.CompletedAt = ""
-			if from == "done" {
+			if from == domain.ItemDone {
 				clearPastReminder(&after)
 			}
 		}
 		if e = domain.Validate(&after); e != nil {
 			return e
 		}
-		_, e = saveItem(t, &i, after, "owner")
+		_, e = saveItem(t, &i, after, domain.ActorOwner)
 		return e
 	})
 	if err != nil {
@@ -100,7 +100,7 @@ func movedField(before, after domain.Item) []domain.Field {
 // saveItem is the one place an item change is written and audited: Confirm uses it for agent
 // changes and the board uses it for the owner's own taps. The item write runs the reminder
 // projection, so every path keeps schedules in step.
-func saveItem(t port.Transaction, before *domain.Item, after domain.Item, actor string) (domain.Audit, error) {
+func saveItem(t port.Transaction, before *domain.Item, after domain.Item, actor domain.Actor) (domain.Audit, error) {
 	if err := t.PutItem(after); err != nil {
 		return domain.Audit{}, err
 	}

@@ -12,7 +12,7 @@ import (
 // item as it was, and Confirm refuses the change if the item changed after that.
 func useCurrentVersion(t port.Transaction, p *domain.Proposal) error {
 	switch p.Action {
-	case "update_item", "complete_item", "cancel_item", "delete_item":
+	case domain.ActionUpdateItem, domain.ActionCompleteItem, domain.ActionCancelItem, domain.ActionDeleteItem:
 	default:
 		return nil
 	}

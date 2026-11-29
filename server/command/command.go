@@ -69,20 +69,20 @@ func previewIn(t port.Transaction, p domain.Proposal, out *domain.Entry) error {
 	var before *domain.Item
 	var after domain.Item
 	switch p.Action {
-	case "delete_capture":
+	case domain.ActionDeleteCapture:
 		entry, e := previewCaptureDeletion(t, p)
 		*out = entry
 		return e
-	case "delete_item":
+	case domain.ActionDeleteItem:
 		entry, e := previewItemDeletion(t, p)
 		*out = entry
 		return e
-	case "create_item":
-		after = domain.Item{ID: domain.NewID(), Title: p.Title, DueAt: p.DueAt, Timezone: p.Timezone, Notes: p.Notes, RemindAt: p.RemindAt, NagMinutes: p.NagMinutes, Status: "open", Version: 1, CreatedAt: domain.Now(), UpdatedAt: domain.Now()}
+	case domain.ActionCreateItem:
+		after = domain.Item{ID: domain.NewID(), Title: p.Title, DueAt: p.DueAt, Timezone: p.Timezone, Notes: p.Notes, RemindAt: p.RemindAt, NagMinutes: p.NagMinutes, Status: domain.ItemOpen, Version: 1, CreatedAt: domain.Now(), UpdatedAt: domain.Now()}
 		if e := setAttributes(t, p, &after); e != nil {
 			return e
 		}
-	case "update_item", "complete_item", "cancel_item":
+	case domain.ActionUpdateItem, domain.ActionCompleteItem, domain.ActionCancelItem:
 		i, e := t.Item(p.ItemID)
 		if e != nil {
 			return e
@@ -95,9 +95,9 @@ func previewIn(t port.Transaction, p domain.Proposal, out *domain.Entry) error {
 		after = i
 		after.Version++
 		after.UpdatedAt = domain.Now()
-		if p.Action == "cancel_item" {
-			after.Status = "cancelled"
-		} else if p.Action == "complete_item" {
+		if p.Action == domain.ActionCancelItem {
+			after.Status = domain.ItemCancelled
+		} else if p.Action == domain.ActionCompleteItem {
 			if e := domain.Complete(&after, time.Now()); e != nil {
 				return e
 			}
@@ -132,7 +132,7 @@ func previewIn(t port.Transaction, p domain.Proposal, out *domain.Entry) error {
 				return e
 			}
 		}
-	case "create_profile", "update_profile":
+	case domain.ActionCreateProfile, domain.ActionUpdateProfile:
 		entry, e := previewProfile(t, p)
 		*out = entry
 		return e
@@ -152,14 +152,14 @@ func previewIn(t port.Transaction, p domain.Proposal, out *domain.Entry) error {
 		fields = append(fields, movedField(old, after)...)
 	}
 	var e error
-	change := &domain.Change{ID: id, Action: p.Action, ItemTitle: after.Title, Fields: fields, State: "pending"}
+	change := &domain.Change{ID: id, Action: p.Action, ItemTitle: after.Title, Fields: fields, State: domain.ChangePending}
 	setReminderChoices(change, after)
 	setColorChoice(change, after)
-	*out, e = t.PutEntry(domain.Entry{CaptureID: p.CaptureID, Kind: "preview", Text: "Review this change.", Change: change})
+	*out, e = t.PutEntry(domain.Entry{CaptureID: p.CaptureID, Kind: domain.EntryPreview, Text: "Review this change.", Change: change})
 	if e != nil {
 		return e
 	}
-	return t.PutPending(domain.Pending{ID: id, Proposal: p, Before: before, After: after, State: "pending", EntryID: out.ID})
+	return t.PutPending(domain.Pending{ID: id, Proposal: p, Before: before, After: after, State: domain.ChangePending, EntryID: out.ID})
 }
 func (c *Service) Confirm(id string) (out domain.Entry, err error) {
 	repeated, itemID, version := false, "", 0
@@ -169,19 +169,19 @@ func (c *Service) Confirm(id string) (out domain.Entry, err error) {
 			return e
 		}
 		itemID, version = p.After.ID, p.After.Version
-		if p.State == "confirmed" {
+		if p.State == domain.ChangeConfirmed {
 			repeated = true
 			out, e = t.Entry(p.ResultID)
 			return e
 		}
-		if p.State != "pending" {
+		if p.State != domain.ChangePending {
 			slog.Warn("change confirm blocked", "change_id", id, "state", p.State)
 			return domain.ErrConflict
 		}
 		if p.BeforeCapture != nil {
 			return confirmCaptureDeletion(t, &p, &out)
 		}
-		if p.Proposal.Action == "delete_item" {
+		if p.Proposal.Action == domain.ActionDeleteItem {
 			return confirmItemDeletion(t, &p, &out)
 		}
 		if e = validateCaptureRevision(t, p.Proposal); e != nil {
@@ -202,7 +202,7 @@ func (c *Service) Confirm(id string) (out domain.Entry, err error) {
 				return domain.ErrConflict
 			}
 		}
-		audit, e := saveItem(t, p.Before, p.After, "agent")
+		audit, e := saveItem(t, p.Before, p.After, domain.ActorAgent)
 		if e != nil {
 			return e
 		}
@@ -210,17 +210,17 @@ func (c *Service) Confirm(id string) (out domain.Entry, err error) {
 		if e != nil {
 			return e
 		}
-		preview.Change.State = "confirmed"
+		preview.Change.State = domain.ChangeConfirmed
 		if _, e = t.PutEntry(preview); e != nil {
 			return e
 		}
-		out, e = t.PutEntry(domain.Entry{CaptureID: p.Proposal.CaptureID, Kind: "result", Text: "Saved: " + p.After.Title + ".", Change: &domain.Change{ID: p.ID, Action: p.Proposal.Action, ItemTitle: p.After.Title, Fields: preview.Change.Fields, State: "confirmed", UndoID: audit.ID}})
+		out, e = t.PutEntry(domain.Entry{CaptureID: p.Proposal.CaptureID, Kind: domain.EntryResult, Text: "Saved: " + p.After.Title + ".", Change: &domain.Change{ID: p.ID, Action: p.Proposal.Action, ItemTitle: p.After.Title, Fields: preview.Change.Fields, State: domain.ChangeConfirmed, UndoID: audit.ID}})
 		if e != nil {
 			return e
 		}
-		p.State = "confirmed"
+		p.State = domain.ChangeConfirmed
 		p.ResultID = out.ID
-		if e = updateCaptureCandidate(t, p, "confirmed"); e != nil {
+		if e = updateCaptureCandidate(t, p, domain.CandidateConfirmed); e != nil {
 			return e
 		}
 		return t.PutPending(p)
@@ -231,7 +231,7 @@ func (c *Service) Confirm(id string) (out domain.Entry, err error) {
 	case repeated:
 		slog.Info("change confirm repeated", "change_id", id, "item_id", itemID, "entry_id", out.ID)
 	default:
-		action := ""
+		var action domain.ChangeAction
 		undo := ""
 		if out.Change != nil {
 			action, undo = out.Change.Action, out.Change.UndoID
@@ -246,24 +246,24 @@ func (c *Service) Discard(id string) (out domain.Entry, err error) {
 		if e != nil {
 			return e
 		}
-		if p.State != "pending" && p.State != "discarded" {
+		if p.State != domain.ChangePending && p.State != domain.ChangeDiscarded {
 			return domain.ErrConflict
 		}
 		out, e = t.Entry(p.EntryID)
 		if e != nil {
 			return e
 		}
-		if p.State == "discarded" {
+		if p.State == domain.ChangeDiscarded {
 			return nil
 		}
-		out.Change.State = "discarded"
+		out.Change.State = domain.ChangeDiscarded
 		out.Text = "Change discarded."
 		out, e = t.PutEntry(out)
 		if e != nil {
 			return e
 		}
-		p.State = "discarded"
-		if e = updateCaptureCandidate(t, p, "discarded"); e != nil {
+		p.State = domain.ChangeDiscarded
+		if e = updateCaptureCandidate(t, p, domain.CandidateDiscarded); e != nil {
 			return e
 		}
 		return t.PutPending(p)
@@ -318,11 +318,11 @@ func (c *Service) Undo(id string) (out domain.Entry, err error) {
 		if e = t.PutAudit(a); e != nil {
 			return e
 		}
-		undoAudit := domain.Audit{ID: domain.NewID(), Before: &current, After: current, Actor: "owner", Undone: true}
+		undoAudit := domain.Audit{ID: domain.NewID(), Before: &current, After: current, Actor: domain.ActorOwner, Undone: true}
 		if e = t.PutAudit(undoAudit); e != nil {
 			return e
 		}
-		out, e = t.PutEntry(domain.Entry{Kind: "result", Text: "Undone: " + a.After.Title + "."})
+		out, e = t.PutEntry(domain.Entry{Kind: domain.EntryResult, Text: "Undone: " + a.After.Title + "."})
 		return e
 	})
 	if err != nil {
@@ -340,18 +340,18 @@ func (c *Service) Refresh(id string) (domain.Entry, error) {
 		if e != nil {
 			return e
 		}
-		if p.State != "pending" {
+		if p.State != domain.ChangePending {
 			return domain.ErrConflict
 		}
 		entry, e := t.Entry(p.EntryID)
 		if e != nil {
 			return e
 		}
-		entry.Change.State = "failed"
+		entry.Change.State = domain.ChangeFailed
 		if _, e = t.PutEntry(entry); e != nil {
 			return e
 		}
-		p.State = "failed"
+		p.State = domain.ChangeFailed
 		return t.PutPending(p)
 	})
 	if err != nil {
@@ -399,7 +399,7 @@ func (c *Service) Refresh(id string) (domain.Entry, error) {
 // setReminderChoices offers reminder offsets on a pending item change that has a start or deadline.
 func setReminderChoices(change *domain.Change, item domain.Item) {
 	change.ReminderOffsets, change.ReminderChoices = nil, nil
-	if change.Action != "create_item" && change.Action != "update_item" {
+	if change.Action != domain.ActionCreateItem && change.Action != domain.ActionUpdateItem {
 		return
 	}
 	if _, ok := domain.NextReminder(domain.Item{StartAt: item.StartAt, DueAt: item.DueAt, StartDate: item.StartDate, DueDate: item.DueDate, Timezone: item.Timezone, ReminderOffsets: []int{10}}, time.Time{}); !ok {
@@ -416,7 +416,7 @@ func (c *Service) SetReminders(id string, offsets []int) (out domain.Entry, err 
 		if e != nil {
 			return e
 		}
-		if p.State != "pending" || p.AfterProfile != nil || p.BeforeCapture != nil {
+		if p.State != domain.ChangePending || p.AfterProfile != nil || p.BeforeCapture != nil {
 			return domain.ErrConflict
 		}
 		entry, e := t.Entry(p.EntryID)

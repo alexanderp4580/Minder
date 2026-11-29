@@ -122,7 +122,7 @@ func idOf(c domain.Capture, title string) string {
 func states(c domain.Capture) string {
 	var out []string
 	for _, candidate := range c.Candidates {
-		out = append(out, candidate.Proposal.CandidateID[:0]+shortName(candidate.Proposal.Title)+"="+candidate.State)
+		out = append(out, candidate.Proposal.CandidateID[:0]+shortName(candidate.Proposal.Title)+"="+string(candidate.State))
 	}
 	return strings.Join(out, " ")
 }
@@ -133,7 +133,7 @@ func (f agentFixture) texts(t *testing.T) []string {
 	out := []string{}
 	for _, entry := range history {
 		if entry.Kind == "minder" || entry.Kind == "question" || entry.Kind == "error" {
-			out = append(out, entry.Kind+": "+entry.Text)
+			out = append(out, string(entry.Kind)+": "+entry.Text)
 		}
 	}
 	return out

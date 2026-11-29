@@ -15,7 +15,7 @@ func previewing(tx port.Transaction, p domain.Proposal) (domain.Entry, error) {
 	return tx.PutEntry(domain.Entry{Kind: "preview", Change: &domain.Change{ID: "change-" + p.CandidateID, State: "pending"}})
 }
 
-func candidate(id, state string) domain.CaptureCandidate {
+func candidate(id string, state domain.CandidateState) domain.CaptureCandidate {
 	return domain.CaptureCandidate{ID: id, State: state, Proposal: domain.Proposal{Action: "create_item", Title: strings.ToUpper(id), Kind: "event", CandidateID: id}}
 }
 
@@ -34,7 +34,7 @@ func advance(t *testing.T, c domain.Capture) (domain.Capture, []string) {
 	history, _ := db.History(0, 50)
 	texts := []string{}
 	for _, entry := range history {
-		texts = append(texts, entry.Kind+": "+entry.Text)
+		texts = append(texts, string(entry.Kind)+": "+entry.Text)
 	}
 	return c, texts
 }
@@ -42,7 +42,7 @@ func advance(t *testing.T, c domain.Capture) (domain.Capture, []string) {
 func states(c domain.Capture) string {
 	var out []string
 	for _, candidate := range c.Candidates {
-		out = append(out, candidate.ID+"="+candidate.State)
+		out = append(out, candidate.ID+"="+string(candidate.State))
 	}
 	return strings.Join(out, " ")
 }
@@ -58,9 +58,9 @@ func TestAdvancePublishesOnlyTheFirstQueuedCandidate(t *testing.T) {
 }
 
 func TestAdvanceDoesNothingWhileOneIsOpen(t *testing.T) {
-	for _, open := range []string{"pending", "needs-answer"} {
+	for _, open := range []domain.CandidateState{domain.CandidatePending, domain.CandidateNeedsAnswer} {
 		c, texts := advance(t, domain.Capture{Candidates: []domain.CaptureCandidate{candidate("a", open), candidate("b", "queued")}})
-		if states(c) != "a="+open+" b=queued" || len(texts) != 0 {
+		if states(c) != "a="+string(open)+" b=queued" || len(texts) != 0 {
 			t.Fatalf("%s: %s %q", open, states(c), texts)
 		}
 	}

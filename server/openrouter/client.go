@@ -148,8 +148,8 @@ func tools() []any {
 	props["location"] = map[string]string{"type": "string", "description": "Where the item happens, for example an address or a place name."}
 	props["clear_location"] = flag
 	props["color"] = map[string]any{"type": "string", "enum": domain.ItemColors, "description": "Item colour. Honour an explicit choice; otherwise suggest one on creation. Preserve on unrelated edits."}
-	props["location_kind"] = map[string]any{"type": "string", "enum": []string{"address", "label"}, "description": "address only for an actual supplied/resolved street address; label for Home or a place name without an address."}
-	props["date_end"] = map[string]any{"type": "string", "enum": []string{"inclusive", "checkout"}, "description": "inclusive for ordinary date-only event ranges; checkout only for an actual stay, excluding checkout day."}
+	props["location_kind"] = map[string]any{"type": "string", "enum": []domain.LocationKind{domain.LocationAddress, domain.LocationLabel}, "description": "address only for an actual supplied/resolved street address; label for Home or a place name without an address."}
+	props["date_end"] = map[string]any{"type": "string", "enum": []domain.DateEnd{domain.DateEndInclusive, domain.DateEndCheckout}, "description": "inclusive for ordinary date-only event ranges; checkout only for an actual stay, excluding checkout day."}
 	for name, description := range map[string]string{
 		"phone":             "Contact phone number copied from the source. Keep it out of notes.",
 		"email":             "Contact email address copied from the source. Keep it out of notes.",
@@ -184,10 +184,10 @@ func tools() []any {
 	props["clear_duration"] = flag
 	props["priority"] = map[string]string{"type": "integer", "description": "1 (highest) to 5. Set only when the owner states importance."}
 	props["clear_priority"] = flag
-	props["status"] = map[string]any{"type": "string", "enum": []string{"open", "in_progress"}, "description": "in_progress when the owner starts working on a task; open to reopen a task or pause it. Use complete or cancel for the other statuses."}
+	props["status"] = map[string]any{"type": "string", "enum": []domain.ItemStatus{domain.ItemOpen, domain.ItemInProgress}, "description": "in_progress when the owner starts working on a task; open to reopen a task or pause it. Use complete or cancel for the other statuses."}
 	props["profile"] = map[string]string{"type": "string", "description": "Profile id from the profile list."}
 	props["clear_profile"] = flag
-	props["recurrence"] = map[string]any{"type": "object", "description": "Repeat rule. The item needs a due time.", "properties": map[string]any{"every": map[string]any{"type": "string", "enum": []string{"daily", "weekly", "monthly", "yearly"}}, "interval": map[string]string{"type": "integer"}, "after_completion": flag}, "required": []string{"every", "interval"}, "additionalProperties": false}
+	props["recurrence"] = map[string]any{"type": "object", "description": "Repeat rule. The item needs a due time.", "properties": map[string]any{"every": map[string]any{"type": "string", "enum": domain.Frequencies}, "interval": map[string]string{"type": "integer"}, "after_completion": flag}, "required": []string{"every", "interval"}, "additionalProperties": false}
 	props["clear_recurrence"] = flag
 	out := []any{}
 	for _, n := range []string{"propose_create", "propose_update", "propose_complete", "propose_cancel", "propose_delete"} {
@@ -250,7 +250,7 @@ func sourceTools() []any {
 	for k, v := range base {
 		props[k] = v
 	}
-	props["action"] = map[string]any{"type": "string", "enum": []string{"create_item", "update_item", "cancel_item", "complete_item"}}
+	props["action"] = map[string]any{"type": "string", "enum": domain.ItemActions}
 	props["reminder_offsets_minutes"] = map[string]any{"type": "array", "description": "Reminders before the start or deadline, in minutes. Choose from 10, 30, 60, 120, 1440, 2880, 4320, 10080. Omit when the item has no start or deadline.", "items": map[string]any{"type": "integer", "enum": domain.ReminderOffsetChoices}}
 	proposal := map[string]any{"type": "object", "properties": props, "required": []string{"action"}, "additionalProperties": false}
 	evidence := map[string]any{"type": "object", "properties": map[string]any{"part": map[string]string{"type": "string"}, "excerpt": map[string]string{"type": "string"}}, "required": []string{"part", "excerpt"}, "additionalProperties": false}

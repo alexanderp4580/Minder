@@ -6,10 +6,12 @@ import (
 	"unicode/utf8"
 )
 
-// Source kinds.
+// SourceKind says where retained material came from.
+type SourceKind string
+
 const (
-	SourceEmail = "email" // a forwarded message kept with its attachments
-	SourceChat  = "chat"  // text the owner pasted into chat
+	SourceEmail SourceKind = "email" // a forwarded message kept with its attachments
+	SourceChat  SourceKind = "chat"  // text the owner pasted into chat
 )
 
 // Tool-facing source failures. They say why a read found nothing, so the agent can tell the owner.
@@ -20,14 +22,14 @@ var (
 
 // SourceRef names retained material the agent can find and read. Payloads load by reference.
 type SourceRef struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"`
-	EntryID   string `json:"entry_id,omitempty"`
-	CaptureID string `json:"capture_id,omitempty"`
-	Label     string `json:"label,omitempty"`
-	Sender    string `json:"sender,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
-	Deleted   bool   `json:"deleted,omitempty"`
+	ID        string     `json:"id"`
+	Kind      SourceKind `json:"kind"`
+	EntryID   string     `json:"entry_id,omitempty"`
+	CaptureID string     `json:"capture_id,omitempty"`
+	Label     string     `json:"label,omitempty"`
+	Sender    string     `json:"sender,omitempty"`
+	CreatedAt string     `json:"created_at,omitempty"`
+	Deleted   bool       `json:"deleted,omitempty"`
 }
 
 // SourceDocument is a source's content: its parts, attachments and what could not be read.

@@ -162,7 +162,7 @@ func TestBoardReadMatchesFilteringEveryItemInGo(t *testing.T) {
 	defer s.Close()
 	now := time.Now().UTC()
 	stamp := func(days int) string { return now.AddDate(0, 0, days).Format(time.RFC3339Nano) }
-	base := func(id, status string, edit func(*domain.Item)) domain.Item {
+	base := func(id string, status domain.ItemStatus, edit func(*domain.Item)) domain.Item {
 		i := domain.Item{ID: id, Title: id, Status: status, Kind: "task", Timezone: "UTC", Version: 1, CreatedAt: stamp(-30), UpdatedAt: stamp(-30)}
 		if edit != nil {
 			edit(&i)

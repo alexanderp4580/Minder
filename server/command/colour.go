@@ -6,13 +6,13 @@ import (
 )
 
 func setColorChoice(change *domain.Change, item domain.Item) {
-	if change.Action == "create_item" || change.Action == "update_item" {
+	if change.Action == domain.ActionCreateItem || change.Action == domain.ActionUpdateItem {
 		change.Color = item.Color
 	}
 }
 
 // SetColor edits an item proposal, never the saved item. Confirm retains its version check.
-func (c *Service) SetColor(id, color string) (out domain.Entry, err error) {
+func (c *Service) SetColor(id string, color domain.ItemColor) (out domain.Entry, err error) {
 	if !domain.ValidColor(color) {
 		return out, &domain.Invalid{Field: "color", Message: "Choose Blue, Teal, Green, Amber, Lilac or Slate."}
 	}
@@ -21,7 +21,7 @@ func (c *Service) SetColor(id, color string) (out domain.Entry, err error) {
 		if e != nil {
 			return e
 		}
-		if p.State != "pending" || (p.Proposal.Action != "create_item" && p.Proposal.Action != "update_item") {
+		if p.State != domain.ChangePending || (p.Proposal.Action != domain.ActionCreateItem && p.Proposal.Action != domain.ActionUpdateItem) {
 			return domain.ErrConflict
 		}
 		if e := validateCaptureRevision(t, p.Proposal); e != nil {

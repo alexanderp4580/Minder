@@ -46,7 +46,7 @@ type Reminders interface {
 	UpdateSchedule(domain.ReminderSchedule) error
 	Occurrence(string) (domain.Occurrence, error)
 	PutOccurrence(domain.Occurrence) error
-	CloseReminders(string, string) error
+	CloseReminders(string, domain.ReminderState) error
 	QueueDeliveries(string, time.Time) error
 }
 

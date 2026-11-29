@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"sort"
 	"time"
 )
@@ -19,22 +20,15 @@ type Board struct {
 }
 
 // BoardStatuses are the statuses a task can take on the board.
-var BoardStatuses = []string{"open", "in_progress", "done"}
+var BoardStatuses = []ItemStatus{ItemOpen, ItemInProgress, ItemDone}
 
-func ValidBoardStatus(status string) bool {
-	for _, s := range BoardStatuses {
-		if s == status {
-			return true
-		}
-	}
-	return false
-}
+func ValidBoardStatus(status ItemStatus) bool { return slices.Contains(BoardStatuses, status) }
 
 // OnBoard reports whether an item belongs on the board: a live task or reminder
 // with no date and no recurrence. Items with a date belong to the calendar.
 // A reminder time is not a date.
 func OnBoard(i Item) bool {
-	if i.Kind == "event" || i.Recurrence != nil {
+	if i.Kind == KindEvent || i.Recurrence != nil {
 		return false
 	}
 	if i.StartAt != "" || i.DueAt != "" || i.StartDate != "" || i.DueDate != "" {
@@ -45,7 +39,7 @@ func OnBoard(i Item) bool {
 
 // Placement names where a live item appears: the Board, the Calendar, or "" for a cancelled item.
 func Placement(i Item) string {
-	if i.Status == "cancelled" {
+	if i.Status == ItemCancelled {
 		return ""
 	}
 	if OnBoard(i) {
@@ -81,11 +75,11 @@ func BoardColumns(items []Item, now time.Time) Board {
 			continue
 		}
 		switch i.Status {
-		case "open":
+		case ItemOpen:
 			b.Open = append(b.Open, i)
-		case "in_progress":
+		case ItemInProgress:
 			b.InProgress = append(b.InProgress, i)
-		case "done":
+		case ItemDone:
 			if doneAt(i).After(cutoff) {
 				b.Done = append(b.Done, i)
 			}

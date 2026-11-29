@@ -8,13 +8,16 @@ import (
 )
 
 type ReminderSchedule struct {
-	ItemID, Generation, State string
-	At                        time.Time
-	NagMinutes                int
+	ItemID, Generation string
+	State              ReminderState
+	At                 time.Time
+	NagMinutes         int
 }
 
 type Occurrence struct {
-	ID, ItemID, Generation, State, EntryID, ResultID string
+	ID, ItemID, Generation, EntryID, ResultID string
+	// State is a ReminderState, or the ReminderAction that closed the firing.
+	State ReminderState
 }
 
 type Delivery struct {
@@ -29,20 +32,20 @@ func ValidateDevice(id, token string) error {
 	return nil
 }
 
-func SnoozeAt(action, timezone string, now time.Time) (time.Time, error) {
+func SnoozeAt(action ReminderAction, timezone string, now time.Time) (time.Time, error) {
 	switch action {
-	case "snooze15":
+	case ReminderSnooze15:
 		return now.Add(15 * time.Minute), nil
-	case "snooze60":
+	case ReminderSnooze60:
 		return now.Add(time.Hour), nil
-	case "tonight", "tomorrow":
+	case ReminderTonight, ReminderTomorrow:
 		zone, err := time.LoadLocation(timezone)
 		if err != nil {
 			return time.Time{}, &Invalid{Field: "timezone", Message: "Choose a valid timezone."}
 		}
 		local := now.In(zone)
 		day, hour := local.Day(), 20
-		if action == "tomorrow" {
+		if action == ReminderTomorrow {
 			day++
 			hour = 9
 		}
@@ -72,7 +75,7 @@ func ProjectReminder(item Item, profile *Profile) ReminderProjection {
 		at, nag = next.UTC().Format(time.RFC3339), item.NagMinutes
 		offsets = fmt.Sprint(item.ReminderOffsets)
 	}
-	return ReminderProjection{at, nag, at != "" && (item.Status == "open" || item.Status == "in_progress"), offsets}
+	return ReminderProjection{at, nag, at != "" && (item.Status == ItemOpen || item.Status == ItemInProgress), offsets}
 }
 
 // ReminderStats counts what the reminder pipeline holds. The worker logs it so a missing notification can be traced.

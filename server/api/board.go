@@ -3,6 +3,8 @@ package api
 import (
 	"net/http"
 	"time"
+
+	"github.com/alexanderp4580/Minder/server/domain"
 )
 
 func (s *Server) board(w http.ResponseWriter, r *http.Request) {
@@ -34,8 +36,8 @@ func (s *Server) addTask(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) moveTask(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ExpectedVersion int    `json:"expected_version"`
-		Status          string `json:"status"`
+		ExpectedVersion int               `json:"expected_version"`
+		Status          domain.ItemStatus `json:"status"`
 	}
 	if err := decodeBody(w, r, &body); err != nil {
 		fail(w, err)

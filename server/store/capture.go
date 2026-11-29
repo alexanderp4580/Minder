@@ -72,7 +72,7 @@ func (s *Store) ClaimCapture(now time.Time) (out domain.Capture, err error) {
 		}
 		for _, c := range rows {
 			if c.Due(now) {
-				c.Status = "processing"
+				c.Status = domain.CaptureProcessing
 				c.LeaseUntil = now.Add(5 * time.Minute).Unix()
 				out = c
 				return tx.PutCapture(c)
@@ -90,7 +90,7 @@ func (t *Tx) RedactCapture(id string) error {
 			return e
 		}
 		for _, entry := range rows {
-			entry.Capture = &domain.Capture{ID: id, Status: "reviewed", Deleted: true}
+			entry.Capture = &domain.Capture{ID: id, Status: domain.CaptureReviewed, Deleted: true}
 			entry.Text = "Email source deleted. Confirmed items remain."
 			raw, e := json.Marshal(entry)
 			if e != nil {
@@ -110,10 +110,10 @@ func (t *Tx) RedactCapture(id string) error {
 		return e
 	}
 	for _, p := range pending {
-		if p.State == "confirmed" || p.Proposal.Action == "delete_capture" {
+		if p.State == domain.ChangeConfirmed || p.Proposal.Action == domain.ActionDeleteCapture {
 			continue
 		}
-		p.State = "failed"
+		p.State = domain.ChangeFailed
 		p.Proposal = domain.Proposal{CaptureID: id}
 		p.Before = nil
 		p.After = domain.Item{}
@@ -125,7 +125,7 @@ func (t *Tx) RedactCapture(id string) error {
 			return e
 		}
 		entry.Text = "Email source deleted."
-		entry.Change.State = "failed"
+		entry.Change.State = domain.ChangeFailed
 		entry.Change.Fields = nil
 		if _, e = t.PutEntry(entry); e != nil {
 			return e
@@ -226,7 +226,7 @@ func (s *Store) PendingEmailCandidates(exclude string) ([]domain.CaptureCandidat
 	out := []domain.CaptureCandidate{}
 	for _, source := range sources {
 		for _, candidate := range source.Candidates {
-			if candidate.State == "pending" || candidate.State == "needs-answer" || candidate.State == "queued" {
+			if candidate.State == domain.CandidatePending || candidate.State == domain.CandidateNeedsAnswer || candidate.State == domain.CandidateQueued {
 				out = append(out, candidate)
 				if len(out) >= 50 {
 					return out, nil

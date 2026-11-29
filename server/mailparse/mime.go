@@ -124,7 +124,7 @@ func (w *traversal) part(ctx context.Context, header mail.Header, body io.Reader
 		}
 	}
 	part := domain.CapturePart{ID: strings.ReplaceAll(id, ".", "_"), Name: name, MediaType: media, Data: data, Attachment: attachment}
-	coverage := domain.CaptureCoverage{Part: part.ID, Name: name, Status: "parsed"}
+	coverage := domain.CaptureCoverage{Part: part.ID, Name: name, Status: domain.CoverageParsed}
 	switch media {
 	case "text/plain":
 		part.Text = string(data)
@@ -133,7 +133,7 @@ func (w *traversal) part(ctx context.Context, header mail.Header, body io.Reader
 	case "text/calendar", "application/ics":
 		text, e := calendarText(data)
 		if e != nil {
-			coverage.Status = "unreadable"
+			coverage.Status = domain.CoverageUnreadable
 			coverage.Detail = "Calendar attachment is unreadable."
 		} else {
 			part.Text = text
@@ -141,20 +141,20 @@ func (w *traversal) part(ctx context.Context, header mail.Header, body io.Reader
 	case "image/jpeg", "image/png":
 		w.pages++
 		if w.pages > 50 {
-			coverage.Status = "deferred"
+			coverage.Status = domain.CoverageDeferred
 			coverage.Detail = "The automatic page/image limit is reached."
 		}
 	case "application/pdf":
 		pages, status := pdfParts(ctx, part, &w.pages)
 		w.document.Parts = append(w.document.Parts, pages...)
 		if status != "" {
-			coverage.Status = "unreadable"
+			coverage.Status = domain.CoverageUnreadable
 			coverage.Detail = status
 		}
 	case "message/rfc822":
 		nested, e := mail.ReadMessage(bytes.NewReader(data))
 		if e != nil {
-			coverage.Status = "unreadable"
+			coverage.Status = domain.CoverageUnreadable
 			coverage.Detail = "Attached email is unreadable."
 		} else {
 			if date, e := nested.Header.Date(); e == nil {
@@ -165,19 +165,19 @@ func (w *traversal) part(ctx context.Context, header mail.Header, body io.Reader
 			}
 		}
 	default:
-		coverage.Status = "unsupported"
+		coverage.Status = domain.CoverageUnsupported
 		coverage.Detail = "This file is retained but cannot be parsed."
 	}
 	if len(part.Text) > 200000 {
 		part.Text = ""
-		coverage.Status = "deferred"
+		coverage.Status = domain.CoverageDeferred
 		coverage.Detail = "This text exceeds the automatic extraction limit."
 	}
 	if attachment {
 		digest := sha256.Sum256(data)
 		w.document.Attachments = append(w.document.Attachments, domain.CaptureAttachment{ID: part.ID, Name: name, MediaType: media, Size: int64(len(data)), SHA256: hex.EncodeToString(digest[:])})
 	}
-	if coverage.Status != "parsed" {
+	if coverage.Status != domain.CoverageParsed {
 		w.document.Questions = append(w.document.Questions, fmt.Sprintf("%s Provide readable content or acknowledge this extraction warning.", coverage.Detail))
 	}
 	w.document.Parts = append(w.document.Parts, part)

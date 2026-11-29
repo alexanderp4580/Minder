@@ -8,7 +8,7 @@ import (
 
 var boardNow = time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
 
-func task(id, status string, edit func(*Item)) Item {
+func task(id string, status ItemStatus, edit func(*Item)) Item {
 	i := Item{ID: id, Title: id, Status: status, Kind: "task", CreatedAt: "2026-11-01T10:00:00Z", UpdatedAt: "2026-11-01T10:00:00Z"}
 	if edit != nil {
 		edit(&i)

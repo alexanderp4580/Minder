@@ -159,7 +159,7 @@ func (a *Service) history() []domain.Entry {
 func contextItems(all []domain.Item) []domain.Item {
 	open := make([]domain.Item, 0, len(all))
 	for _, i := range all {
-		if i.Status == "open" || i.Status == "in_progress" {
+		if i.Status == domain.ItemOpen || i.Status == domain.ItemInProgress {
 			open = append(open, i)
 		}
 	}

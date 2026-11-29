@@ -34,7 +34,7 @@ func lookupFixture(t *testing.T) (*Service, *store.Store, *fakeModel, *fakeFinde
 	return a.WithLookups(finder), s, f, finder
 }
 
-func say(t *testing.T, s *store.Store, kind, text string) {
+func say(t *testing.T, s *store.Store, kind domain.EntryKind, text string) {
 	t.Helper()
 	if _, e := s.AddEntry(domain.Entry{Kind: kind, Text: text}); e != nil {
 		t.Fatal(e)

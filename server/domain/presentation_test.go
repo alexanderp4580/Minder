@@ -6,7 +6,7 @@ import (
 )
 
 func TestPresentationValidation(t *testing.T) {
-	for _, c := range []string{"blue", "teal", "green", "amber", "lilac", "slate", ""} {
+	for _, c := range []ItemColor{ColorBlue, ColorTeal, ColorGreen, ColorAmber, ColorLilac, ColorSlate, ""} {
 		i := Item{Title: "Event", Status: "open", Color: c}
 		if err := Validate(&i); err != nil {
 			t.Fatal(c, err)
@@ -28,7 +28,7 @@ func TestInclusiveDateRangeAndCheckout(t *testing.T) {
 	from := time.Date(2026, 11, 20, 0, 0, 0, 0, zone)
 	to := from.AddDate(0, 0, 1)
 	for _, tc := range []struct {
-		mode string
+		mode DateEnd
 		want bool
 	}{{"inclusive", true}, {"checkout", false}, {"", false}} {
 		i := Item{StartDate: "2026-11-17", EndDate: "2026-11-20", DateEnd: tc.mode}

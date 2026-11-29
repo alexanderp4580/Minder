@@ -214,7 +214,7 @@ func (t *Tx) PutItem(i domain.Item) error {
 	return nil
 }
 func (t *Tx) DeleteItem(id string) error {
-	if e := t.CloseReminders(id, "cancelled"); e != nil {
+	if e := t.CloseReminders(id, domain.ReminderCancelled); e != nil {
 		return e
 	}
 	if _, e := t.tx.Exec("DELETE FROM reminder_schedule WHERE item_id=?", id); e != nil {
@@ -334,14 +334,14 @@ func (s *Store) Board(now time.Time) (domain.Board, error) {
 	// shows no sources, so it also skips the per-item source lookup that Items does.
 	slack := now.AddDate(0, 0, -(domain.BoardDoneDays + 1)).UTC().Format(time.DateOnly)
 	items, e := queryAll[domain.Item](s.db, `SELECT body FROM item
-		WHERE json_extract(body,'$.status') IN ('open','in_progress','done')
-		AND COALESCE(json_extract(body,'$.kind'),'task') <> 'event'
+		WHERE json_extract(body,'$.status') IN (?,?,?)
+		AND COALESCE(json_extract(body,'$.kind'),?) <> ?
 		AND json_extract(body,'$.recurrence') IS NULL
 		AND COALESCE(json_extract(body,'$.start_at'),'')='' AND COALESCE(json_extract(body,'$.due_at'),'')=''
 		AND COALESCE(json_extract(body,'$.start_date'),'')='' AND COALESCE(json_extract(body,'$.due_date'),'')=''
-		AND (json_extract(body,'$.status')<>'done'
+		AND (json_extract(body,'$.status')<>?
 			OR substr(COALESCE(json_extract(body,'$.completed_at'),json_extract(body,'$.updated_at'),''),1,10) >= ?)
-		ORDER BY id`, slack)
+		ORDER BY id`, domain.ItemOpen, domain.ItemInProgress, domain.ItemDone, domain.KindTask, domain.KindEvent, domain.ItemDone, slack)
 	if e != nil {
 		return domain.Board{}, e
 	}

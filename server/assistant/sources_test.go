@@ -40,7 +40,7 @@ func (f *fakeSources) ReadSource(_ context.Context, id string) (domain.SourceDoc
 
 const appointmentsText = "Dentist on 20 November at 13:00.\nCheckup on 21 November at 09:30.\nFollow-up on 22 November at 11:00.\nFill in the questionnaire before 18 November."
 
-func textDoc(id, kind, text string) domain.SourceDocument {
+func textDoc(id string, kind domain.SourceKind, text string) domain.SourceDocument {
 	return domain.SourceDocument{Source: domain.SourceRef{ID: id, Kind: kind, Label: "Checkups"}, Document: domain.CaptureDocument{
 		Subject: "Checkups", Parts: []domain.CapturePart{{ID: "text", Name: "Text", MediaType: "text/plain", Text: text}},
 		Attachments: []domain.CaptureAttachment{}, Coverage: []domain.CaptureCoverage{{Part: "text", Status: "parsed"}}}}

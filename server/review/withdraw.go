@@ -1,6 +1,7 @@
 package review
 
 import (
+	"github.com/alexanderp4580/Minder/server/domain"
 	"github.com/alexanderp4580/Minder/server/port"
 )
 
@@ -11,10 +12,10 @@ func WithdrawPreview(tx port.Transaction, changeID string) error {
 		return nil
 	}
 	p, err := tx.Pending(changeID)
-	if err != nil || p.State != "pending" {
+	if err != nil || p.State != domain.ChangePending {
 		return err
 	}
-	p.State = "failed"
+	p.State = domain.ChangeFailed
 	if err = tx.PutPending(p); err != nil {
 		return err
 	}
@@ -22,7 +23,7 @@ func WithdrawPreview(tx port.Transaction, changeID string) error {
 	if err != nil {
 		return err
 	}
-	entry.Change.State = "failed"
+	entry.Change.State = domain.ChangeFailed
 	_, err = tx.PutEntry(entry)
 	return err
 }

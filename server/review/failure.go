@@ -24,7 +24,7 @@ func FailureMessage(cause error) string {
 func Fail(tx port.Transaction, c domain.Capture, cause error) error {
 	c.Attempts++
 	c.LeaseUntil, c.NextAt = 0, 0
-	c.Status = "failed"
+	c.Status = domain.CaptureFailed
 	c.Error = FailureMessage(cause)
 	if err := tx.PutCapture(c); err != nil {
 		return err
@@ -32,7 +32,7 @@ func Fail(tx port.Transaction, c domain.Capture, cause error) error {
 	if err := tx.QueueCaptureNotifications(c.ID, c.Revision); err != nil {
 		return err
 	}
-	if _, err := tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: "capture", Text: c.Error, Capture: &c}); err != nil {
+	if _, err := tx.PutEntry(domain.Entry{ID: c.EntryID, Kind: domain.EntryCapture, Text: c.Error, Capture: &c}); err != nil {
 		return err
 	}
 	_, err := PostFailure(tx, c)
@@ -51,6 +51,6 @@ func PostFailure(tx port.Transaction, c domain.Capture) (bool, error) {
 	if text == "" {
 		text = domain.ReasonOther.Sentence()
 	}
-	_, err := tx.PutEntry(domain.Entry{ID: id, Kind: "minder", CaptureID: c.ID, Text: text})
+	_, err := tx.PutEntry(domain.Entry{ID: id, Kind: domain.EntryMinder, CaptureID: c.ID, Text: text})
 	return err == nil, err
 }

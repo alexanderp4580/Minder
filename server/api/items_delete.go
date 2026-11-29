@@ -26,7 +26,7 @@ func (s *Server) deleteItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	note(w, "item_id", r.PathValue("id"))
-	entry, e := commands.Preview(domain.Proposal{Action: "delete_item", ItemID: r.PathValue("id"), ExpectedVersion: body.ExpectedVersion})
+	entry, e := commands.Preview(domain.Proposal{Action: domain.ActionDeleteItem, ItemID: r.PathValue("id"), ExpectedVersion: body.ExpectedVersion})
 	if e != nil {
 		fail(w, e)
 		return

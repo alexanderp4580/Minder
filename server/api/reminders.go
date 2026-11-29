@@ -77,7 +77,7 @@ func (s *Server) registerDevice(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) reminderAction(w http.ResponseWriter, r *http.Request) {
 	note(w, "reminder_id", r.PathValue("id"), "action", r.PathValue("action"))
-	entry, e := s.Reminders.Act(r.PathValue("id"), r.PathValue("action"), time.Now().UTC())
+	entry, e := s.Reminders.Act(r.PathValue("id"), domain.ReminderAction(r.PathValue("action")), time.Now().UTC())
 	if e != nil {
 		fail(w, e)
 		return

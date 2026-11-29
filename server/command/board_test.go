@@ -55,13 +55,13 @@ func TestAddTaskCreatesAnOpenUndatedTaskWithoutChat(t *testing.T) {
 }
 
 func TestMoveTaskThroughEveryTransition(t *testing.T) {
-	statuses := []string{"open", "in_progress", "done"}
+	statuses := domain.BoardStatuses
 	for _, from := range statuses {
 		for _, to := range statuses {
 			if from == to {
 				continue
 			}
-			t.Run(from+" to "+to, func(t *testing.T) {
+			t.Run(string(from)+" to "+string(to), func(t *testing.T) {
 				c, s := setup(t)
 				item := addTask(t, c, "Call plumber")
 				if from != "open" {
@@ -102,7 +102,7 @@ func TestMoveTaskRejectsStaleVersionUnknownStatusAndCalendarItems(t *testing.T) 
 		t.Fatal("missing version", err)
 	}
 	var invalid *domain.Invalid
-	for _, status := range []string{"", "cancelled", "blocked"} {
+	for _, status := range []domain.ItemStatus{"", domain.ItemCancelled, "blocked"} {
 		if _, err := c.MoveTask(item.ID, item.Version, status); !errors.As(err, &invalid) {
 			t.Fatalf("status %q accepted: %v", status, err)
 		}

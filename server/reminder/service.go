@@ -38,20 +38,20 @@ func (s *Service) ScheduleDue(now time.Time) error {
 			if err != nil {
 				return err
 			}
-			if err = tx.CloseReminders(item.ID, "superseded"); err != nil {
+			if err = tx.CloseReminders(item.ID, domain.ReminderSuperseded); err != nil {
 				return err
 			}
 			id := domain.NewID()
-			rem := &domain.Reminder{ID: id, ItemID: item.ID, Title: item.Title, ScheduledAt: schedule.At.UTC().Format(time.RFC3339), State: "active", Late: now.Unix()-schedule.At.Unix() > 60}
+			rem := &domain.Reminder{ID: id, ItemID: item.ID, Title: item.Title, ScheduledAt: schedule.At.UTC().Format(time.RFC3339), State: domain.ReminderActive, Late: now.Unix()-schedule.At.Unix() > 60}
 			text := "Reminder: " + item.Title + "."
 			if rem.Late {
 				text = "Late reminder: " + item.Title + "."
 			}
-			entry, err := tx.PutEntry(domain.Entry{Kind: "reminder", Text: text, Reminder: rem})
+			entry, err := tx.PutEntry(domain.Entry{Kind: domain.EntryReminder, Text: text, Reminder: rem})
 			if err != nil {
 				return err
 			}
-			if err = tx.PutOccurrence(domain.Occurrence{ID: id, ItemID: item.ID, Generation: schedule.Generation, State: "active", EntryID: entry.ID}); err != nil {
+			if err = tx.PutOccurrence(domain.Occurrence{ID: id, ItemID: item.ID, Generation: schedule.Generation, State: domain.ReminderActive, EntryID: entry.ID}); err != nil {
 				return err
 			}
 			if err = tx.QueueDeliveries(id, now); err != nil {
@@ -59,24 +59,24 @@ func (s *Service) ScheduleDue(now time.Time) error {
 			}
 			fired := schedule.At
 			scheduleAt := fired.Unix()
-			schedule.State = "waiting"
+			schedule.State = domain.ReminderWaiting
 			schedule.At = time.Unix(0, 0)
 			after := fired
 			if now.After(after) {
 				after = now
 			}
 			if later, ok := domain.NextReminder(item, after); ok {
-				schedule.State = "active"
+				schedule.State = domain.ReminderActive
 				schedule.At = later
 			} else if schedule.NagMinutes > 0 {
-				schedule.State = "active"
+				schedule.State = domain.ReminderActive
 				schedule.At = now.Add(time.Duration(schedule.NagMinutes) * time.Minute)
 			}
 			if err = tx.UpdateSchedule(schedule); err != nil {
 				return err
 			}
 			next := "none"
-			if schedule.State == "active" {
+			if schedule.State == domain.ReminderActive {
 				next = schedule.At.UTC().Format(time.RFC3339)
 			}
 			slog.Info("reminder fired", "item_id", item.ID, "occurrence_id", id, "entry_id", entry.ID, "generation", schedule.Generation, "scheduled_at", rem.ScheduledAt, "late", rem.Late, "late_seconds", now.Unix()-scheduleAt, "nag_minutes", schedule.NagMinutes, "next", next)
@@ -85,10 +85,8 @@ func (s *Service) ScheduleDue(now time.Time) error {
 	})
 }
 
-func (s *Service) Act(id, action string, now time.Time) (out domain.Entry, err error) {
-	switch action {
-	case "ack", "done", "snooze15", "snooze60", "tonight", "tomorrow":
-	default:
+func (s *Service) Act(id string, action domain.ReminderAction, now time.Time) (out domain.Entry, err error) {
+	if !action.Valid() {
 		slog.Warn("reminder action rejected", "reason", "unknown action", "action", action, "occurrence_id", id)
 		return out, &domain.Invalid{Field: "action", Message: "Choose Done, Open or a snooze time."}
 	}
@@ -100,13 +98,13 @@ func (s *Service) Act(id, action string, now time.Time) (out domain.Entry, err e
 			return err
 		}
 		itemID = occurrence.ItemID
-		if occurrence.State == action && occurrence.ResultID != "" {
+		if occurrence.State == action.Closed() && occurrence.ResultID != "" {
 			slog.Info("reminder action repeated", "action", action, "occurrence_id", id, "item_id", itemID)
 			out, err = tx.Entry(occurrence.ResultID)
 			return err
 		}
-		if occurrence.State != "active" {
-			slog.Warn("reminder action rejected", "reason", "occurrence is "+occurrence.State, "action", action, "occurrence_id", id, "item_id", itemID)
+		if occurrence.State != domain.ReminderActive {
+			slog.Warn("reminder action rejected", "reason", "occurrence is "+string(occurrence.State), "action", action, "occurrence_id", id, "item_id", itemID)
 			return domain.ErrConflict
 		}
 		schedule, err := tx.Schedule(occurrence.ItemID)
@@ -126,7 +124,7 @@ func (s *Service) Act(id, action string, now time.Time) (out domain.Entry, err e
 		}
 		text := "Reminder acknowledged: " + item.Title + "."
 		var change *domain.Change
-		if action == "done" {
+		if action == domain.ReminderDone {
 			before := item
 			if err = domain.Complete(&item, now); err != nil {
 				return err
@@ -137,23 +135,23 @@ func (s *Service) Act(id, action string, now time.Time) (out domain.Entry, err e
 				return err
 			}
 			undoID := domain.NewID()
-			if err = tx.PutAudit(domain.Audit{ID: undoID, Actor: "owner", Before: &before, After: item}); err != nil {
+			if err = tx.PutAudit(domain.Audit{ID: undoID, Actor: domain.ActorOwner, Before: &before, After: item}); err != nil {
 				return err
 			}
 			text = "Done: " + item.Title + "."
-			change = &domain.Change{Action: "complete_item", ItemTitle: item.Title, State: "confirmed", UndoID: undoID}
+			change = &domain.Change{Action: domain.ActionCompleteItem, ItemTitle: item.Title, State: domain.ChangeConfirmed, UndoID: undoID}
 		} else {
-			if err = tx.CloseReminders(item.ID, action); err != nil {
+			if err = tx.CloseReminders(item.ID, action.Closed()); err != nil {
 				return err
 			}
-			schedule.State = "acknowledged"
+			schedule.State = domain.ReminderAcknowledged
 			schedule.At = time.Unix(0, 0)
-			if action != "ack" {
+			if action != domain.ReminderAck {
 				schedule.At, err = domain.SnoozeAt(action, item.Timezone, now)
 				if err != nil {
 					return err
 				}
-				schedule.State = "active"
+				schedule.State = domain.ReminderActive
 				text = "Snoozed: " + item.Title + "."
 				next = schedule.At.UTC().Format(time.RFC3339)
 			}
@@ -165,15 +163,15 @@ func (s *Service) Act(id, action string, now time.Time) (out domain.Entry, err e
 		if err != nil {
 			return err
 		}
-		entry.Reminder.State = action
+		entry.Reminder.State = action.Closed()
 		if _, err = tx.PutEntry(entry); err != nil {
 			return err
 		}
-		out, err = tx.PutEntry(domain.Entry{Kind: "result", Text: text, Change: change})
+		out, err = tx.PutEntry(domain.Entry{Kind: domain.EntryResult, Text: text, Change: change})
 		if err != nil {
 			return err
 		}
-		occurrence.State = action
+		occurrence.State = action.Closed()
 		occurrence.ResultID = out.ID
 		return tx.PutOccurrence(occurrence)
 	})
