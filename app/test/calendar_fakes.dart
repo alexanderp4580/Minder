@@ -110,9 +110,16 @@ class FakeItems implements ItemRepository {
   Future<List<Item>> itemsBetween(DateTime from, DateTime to) async {
     requests.add((from, to));
     if (offline) throw const RepositoryFailure('Check your connection.');
+    // Like the server: every item that overlaps [from, to).
     return items.where((i) {
-      final at = i.placedAt;
-      return at != null && !at.isBefore(from) && at.isBefore(to);
+      for (
+        var d = from;
+        d.isBefore(to);
+        d = DateTime(d.year, d.month, d.day + 1)
+      ) {
+        if (i.occursOn(d)) return true;
+      }
+      return false;
     }).toList();
   }
 }

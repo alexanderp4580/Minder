@@ -502,4 +502,142 @@ void main() {
       );
     });
   });
+
+  group('Week view', () {
+    List<Item> week() => [
+      timed(
+        'lunch',
+        'Lunch',
+        utc(2026, 11, 24, 12, 30),
+        utc(2026, 11, 24, 13, 30),
+      ),
+      timed(
+        'dentist',
+        'Dentist',
+        utc(2026, 11, 26, 9),
+        utc(2026, 11, 26, 9, 30),
+      ),
+      timed('call', 'Call the bank', utc(2026, 11, 26, 9, 15)),
+      itemFromJson({
+        'id': 'trip',
+        'title': 'Trip',
+        'status': 'open',
+        'start_date': '2026-11-21',
+        'end_date': '2026-11-24',
+        'date_end': 'inclusive',
+      }),
+    ];
+
+    testWidgets('shows Monday to Sunday with today and the selection', (
+      tester,
+    ) async {
+      await showCalendar(tester, FakeItems(), view: CalendarView.week);
+      for (final label in ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      for (var d = 23; d <= 29; d++) {
+        expect(find.text('$d'), findsOneWidget);
+      }
+      final frame = tester.getRect(
+        find.byKey(const ValueKey('week-selection')),
+      );
+      expect(frame.size, const Size(44, 44));
+      expect(frame.center.dx, closeTo(tester.getCenter(find.text('26')).dx, 1));
+      final today = tester.widget<Text>(find.text('26'));
+      expect(today.style!.decoration, TextDecoration.underline);
+    });
+
+    testWidgets('blocks show one line and a tap opens their day', (
+      tester,
+    ) async {
+      final c = await showCalendar(
+        tester,
+        FakeItems()..items = week(),
+        view: CalendarView.week,
+      );
+      expect(find.text('Dentist'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('Dentist')).maxLines, 1);
+      await tester.tap(find.byKey(const ValueKey('block-dentist')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('item-sheet')), findsNothing);
+      expect((c.view, c.selected), (CalendarView.day, DateTime(2026, 11, 26)));
+    });
+
+    testWidgets('a day column is one button that opens the day', (
+      tester,
+    ) async {
+      final c = await showCalendar(
+        tester,
+        FakeItems()..items = week(),
+        view: CalendarView.week,
+      );
+      final column = find.bySemanticsLabel(
+        'Tuesday 24 Nov, 2 items, Lunch, Trip',
+      );
+      expect(column, findsOneWidget);
+      await tester.tap(column);
+      await tester.pumpAndSettle();
+      expect((c.view, c.selected), (CalendarView.day, DateTime(2026, 11, 24)));
+    });
+
+    testWidgets('a day header opens the day', (tester) async {
+      final c = await showCalendar(
+        tester,
+        FakeItems(),
+        view: CalendarView.week,
+      );
+      await tester.tap(find.text('27'));
+      await tester.pumpAndSettle();
+      expect((c.view, c.selected), (CalendarView.day, DateTime(2026, 11, 27)));
+    });
+
+    testWidgets('all-day bars continue past the start of the week', (
+      tester,
+    ) async {
+      await showCalendar(
+        tester,
+        FakeItems()..items = week(),
+        view: CalendarView.week,
+      );
+      final bar = tester.getRect(find.byKey(const ValueKey('allday-trip')));
+      final monday = tester.getRect(
+        find.byKey(const ValueKey('week-day-2026-11-23')),
+      );
+      final tuesday = tester.getRect(
+        find.byKey(const ValueKey('week-day-2026-11-24')),
+      );
+      expect(bar.left, closeTo(monday.left + 1, 1));
+      expect(bar.right, closeTo(tuesday.right - 1, 1));
+      expect(bar.height, closeTo(12 * 1.4 + 4, .01));
+      expect(find.text('Trip'), findsOneWidget);
+    });
+
+    testWidgets('seven columns keep 44 px at 360 px wide', (tester) async {
+      await showCalendar(
+        tester,
+        FakeItems(),
+        view: CalendarView.week,
+        size: const Size(360, 780),
+      );
+      for (var d = 23; d <= 29; d++) {
+        final target = tester.getRect(
+          find.byKey(ValueKey('week-day-2026-11-$d')),
+        );
+        expect(target.width, greaterThanOrEqualTo(44));
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('matches the week golden', (tester) async {
+      await showCalendar(
+        tester,
+        FakeItems()..items = week(),
+        view: CalendarView.week,
+      );
+      await expectLater(
+        find.byType(CalendarScreen),
+        matchesGoldenFile('goldens/calendar-week.png'),
+      );
+    });
+  });
 }

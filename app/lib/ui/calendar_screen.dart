@@ -13,6 +13,7 @@ import 'calendar_day_view.dart';
 import 'calendar_item_sheet.dart';
 import 'calendar_month_view.dart';
 import 'calendar_view_bar.dart';
+import 'calendar_week_view.dart';
 import 'format.dart';
 import 'orbital_background.dart';
 import 'screen_header.dart';
@@ -208,7 +209,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     onScroll: (offset) => _gridOffset = offset,
                     onItem: _openItem,
                   )
-                : const SizedBox.shrink(),
+                : CalendarWeekView(
+                    controller: c,
+                    gutter: gutter,
+                    gridKey: _gridKey,
+                    initialOffset: _gridOffset,
+                    onScroll: (offset) => _gridOffset = offset,
+                  ),
           ),
         ),
       ),

@@ -45,7 +45,7 @@ All three views share the top of the page:
 
 Today moves from the agenda header to the view row, so it sits in one place for all three views and stays outside the arrow group. The month agenda header keeps its date only.
 
-Month keeps its current behaviour: the whole page scrolls as one column (grid, then agenda). Week and Day keep the header, view row, period bar, (Week) the day-header row and the all-day area fixed; only the time grid scrolls. Otherwise the switch and the all-day items would scroll out of view when the grid opens at the morning hours. The all-day area shows at most three lanes in Week (72 px) and two bars in Day (96 px); with more it scrolls inside itself.
+Month keeps its current behaviour: the whole page scrolls as one column (grid, then agenda). Week and Day keep the header, view row, period bar, (Week) the day-header row and the all-day area fixed; only the time grid scrolls. Otherwise the switch and the all-day items would scroll out of view when the grid opens at the morning hours. The all-day area shows at most three lanes in Week (about 71 px) and two bars in Day (96 px); with more it scrolls inside itself.
 
 ### Time grid (Day and Week)
 
@@ -67,7 +67,7 @@ Month keeps its current behaviour: the whole page scrolls as one column (grid, t
 ### Week view
 
 - A day-header row above the grid: seven 44 px wide (at least) targets with the weekday (12 px Muted capitals) over the date (16 px). Today is underlined and bold, the selected day has the inset Signal frame, as in the month grid.
-- All-day area: the month-bar lanes (20 px bars, 4 px apart, continuation edges when an item continues past Monday or Sunday) for the week's all-day items, at most three lanes in view. The lane code is shared with the month grid.
+- All-day area: the month-bar lanes (bars of 12 px text: about 21 px, 4 px apart, continuation edges when an item continues past Monday or Sunday) for the week's all-day items, at most three lanes in view. The lane code is shared with the month grid.
 - Blocks show the title only. Tapping a day header or anywhere in a day's column selects that day and opens the Day view. Blocks do not take taps of their own, because at about 46 px per column a cluster of two would give targets below 44 px. Each day column is one button with the semantics label `Monday 23 Nov, 2 items, Dentist, Workshop`.
 - Width: seven 44 px columns plus the 36 px hour column need 344 px. The side gutters shrink first, as in the month view (24 px from 360 px wide). Below 344 px the columns shrink under 44 px; Android phones are at least 360 dp wide, so this only affects very narrow browser windows.
 

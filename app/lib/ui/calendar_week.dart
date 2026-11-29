@@ -7,7 +7,7 @@ import '../domain/item.dart';
 import 'tokens.dart';
 import 'date_names.dart';
 import 'format.dart';
-import 'item_colours.dart';
+import 'calendar_span_bar.dart';
 
 /// A full week owns event lanes so a bar can cross day columns without gaps.
 class CalendarWeek extends StatelessWidget {
@@ -35,10 +35,7 @@ class CalendarWeek extends StatelessWidget {
       MediaQuery.textScalerOf(context).scale(16) * 1.2 + 16,
     );
     final dayHeight = math.max(56.0, dateHeight + 12);
-    final barHeight = math.max(
-      20.0,
-      MediaQuery.textScalerOf(context).scale(12) * 1.4 + 4,
-    );
+    final barHeight = spanBarHeight(context);
     final laneHeight = barHeight + 4;
     final height = dayHeight + lanes * laneHeight;
     return LayoutBuilder(
@@ -62,43 +59,9 @@ class CalendarWeek extends StatelessWidget {
                   top: dayHeight + s.lane * laneHeight,
                   width: (s.last - s.first + 1) * width - 2,
                   height: barHeight,
-                  child: IgnorePointer(
-                    child: ExcludeSemantics(
-                      child: ClipPath(
-                        clipper: _Continuation(s.before, s.after),
-                        child: Container(
-                          key: ValueKey('eventbar-${s.item.id}-$index'),
-                          alignment: Alignment.centerLeft,
-                          padding: EdgeInsets.only(
-                            left: s.before ? 6 : 4,
-                            right: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Color.alphaBlend(
-                              itemColour(s.item.color).withValues(alpha: .28),
-                              Tokens.panel,
-                            ),
-                            border: Border(
-                              left: BorderSide(
-                                width: 2,
-                                color: itemColour(s.item.color),
-                              ),
-                            ),
-                          ),
-                          child: Text(
-                            s.item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              height: 1.4,
-                              color: s.item.done ? Tokens.muted : Tokens.text,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                  child: CalendarSpanBar(
+                    key: ValueKey('eventbar-${s.item.id}-$index'),
+                    span: s,
                   ),
                 ),
             ],
@@ -161,21 +124,4 @@ class CalendarWeek extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Continuation extends CustomClipper<Path> {
-  const _Continuation(this.before, this.after);
-  final bool before, after;
-  @override
-  Path getClip(Size s) => Path()
-    ..moveTo(before ? 4 : 0, 0)
-    ..lineTo(after ? s.width - 4 : s.width, 0)
-    ..lineTo(s.width, after ? s.height / 2 : 0)
-    ..lineTo(after ? s.width - 4 : s.width, s.height)
-    ..lineTo(before ? 4 : 0, s.height)
-    ..lineTo(0, before ? s.height / 2 : s.height)
-    ..close();
-  @override
-  bool shouldReclip(_Continuation old) =>
-      before != old.before || after != old.after;
 }
