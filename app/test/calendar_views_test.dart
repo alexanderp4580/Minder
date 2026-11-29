@@ -18,6 +18,9 @@ Future<CalendarController> showCalendar(
   FakeItems repo, {
   CalendarView view = CalendarView.month,
   Size size = const Size(412, 892),
+
+  /// False when motion is on: the orbital artwork never settles.
+  bool settle = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -30,7 +33,12 @@ Future<CalendarController> showCalendar(
       home: CalendarScreen(controller: c),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
   addTearDown(c.dispose);
   return c;
 }
@@ -638,6 +646,128 @@ void main() {
         find.byType(CalendarScreen),
         matchesGoldenFile('goldens/calendar-week.png'),
       );
+    });
+  });
+
+  group('Swipe', () {
+    testWidgets('a left swipe on the month grid shows the next month', (
+      tester,
+    ) async {
+      final c = await showCalendar(tester, FakeItems());
+      await tester.drag(
+        find.byKey(const ValueKey('day-2026-11-12')),
+        const Offset(-200, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(c.month, DateTime(2026, 12));
+      expect(find.byKey(const ValueKey('day-2026-12-10')), findsOneWidget);
+    });
+
+    testWidgets('a right swipe on the week shows the previous week', (
+      tester,
+    ) async {
+      final c = await showCalendar(
+        tester,
+        FakeItems(),
+        view: CalendarView.week,
+      );
+      await tester.drag(
+        find.byKey(const ValueKey('time-grid')),
+        const Offset(200, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(c.selected, DateTime(2026, 11, 19));
+      expect(find.text('16–22 Nov'), findsOneWidget);
+    });
+
+    testWidgets('a short slow drag does nothing', (tester) async {
+      final c = await showCalendar(tester, FakeItems(), view: CalendarView.day);
+      await tester.timedDrag(
+        find.byKey(const ValueKey('time-grid')),
+        const Offset(-40, 0),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(c.selected, DateTime(2026, 11, 26));
+    });
+
+    testWidgets('a vertical drag scrolls and keeps the period', (tester) async {
+      final c = await showCalendar(tester, FakeItems(), view: CalendarView.day);
+      final before = gridOffset(tester);
+      await tester.drag(
+        find.byKey(const ValueKey('time-grid')),
+        const Offset(30, -300),
+      );
+      await tester.pumpAndSettle();
+      expect(c.selected, DateTime(2026, 11, 26));
+      expect(gridOffset(tester), greaterThan(before));
+    });
+
+    testWidgets('a swipe on the month agenda does nothing', (tester) async {
+      final c = await showCalendar(tester, FakeItems());
+      await tester.ensureVisible(find.text('Nothing planned.'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Nothing planned.'), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      expect(c.month, DateTime(2026, 11));
+    });
+
+    testWidgets('swiping the day keeps the same hours in view', (tester) async {
+      final c = await showCalendar(tester, FakeItems(), view: CalendarView.day);
+      await tester.drag(
+        find.byKey(const ValueKey('time-grid')),
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+      final before = gridOffset(tester);
+      await tester.drag(
+        find.byKey(const ValueKey('time-grid')),
+        const Offset(-200, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(c.selected, DateTime(2026, 11, 27));
+      expect(gridOffset(tester), before);
+    });
+
+    testWidgets('the new month slides in over 200 ms', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      await showCalendar(tester, FakeItems(), settle: false);
+      await tester.drag(
+        find.byKey(const ValueKey('day-2026-11-12')),
+        const Offset(-200, 0),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('day-2026-11-12')), findsOneWidget);
+      expect(find.byKey(const ValueKey('day-2026-12-10')), findsOneWidget);
+      final entering = tester.getCenter(
+        find.byKey(const ValueKey('day-2026-12-10')),
+      );
+      final leaving = tester.getCenter(
+        find.byKey(const ValueKey('day-2026-11-12')),
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.byKey(const ValueKey('day-2026-11-12')), findsNothing);
+      final landed = tester.getCenter(
+        find.byKey(const ValueKey('day-2026-12-10')),
+      );
+      // The next month enters from the right while the old one leaves to the left.
+      expect(entering.dx, greaterThan(landed.dx));
+      expect(leaving.dx, lessThan(landed.dx));
+    });
+
+    testWidgets('with reduced motion the new month shows at once', (
+      tester,
+    ) async {
+      await showCalendar(tester, FakeItems());
+      await tester.drag(
+        find.byKey(const ValueKey('day-2026-11-12')),
+        const Offset(-200, 0),
+      );
+      await tester.pump();
+      expect(find.byKey(const ValueKey('day-2026-11-12')), findsNothing);
+      expect(find.byKey(const ValueKey('day-2026-12-10')), findsOneWidget);
     });
   });
 }

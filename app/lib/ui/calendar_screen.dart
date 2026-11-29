@@ -16,6 +16,7 @@ import 'calendar_view_bar.dart';
 import 'calendar_week_view.dart';
 import 'format.dart';
 import 'orbital_background.dart';
+import 'period_swipe.dart';
 import 'screen_header.dart';
 import 'tokens.dart';
 
@@ -169,7 +170,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 _controls(),
                 const SizedBox(height: Tokens.sectionGap),
-                CalendarMonthGrid(controller: c),
+                PeriodSwipe(
+                  period: c.month,
+                  onNext: c.next,
+                  onPrevious: c.previous,
+                  child: CalendarMonthGrid(controller: c),
+                ),
                 const SizedBox(height: Tokens.blockGap),
                 CalendarAgenda(
                   controller: c,
@@ -200,22 +206,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
         child: Center(
           child: SizedBox(
             width: width,
-            child: c.view == CalendarView.day
-                ? CalendarDayView(
-                    controller: c,
-                    gutter: gutter,
-                    gridKey: _gridKey,
-                    initialOffset: _gridOffset,
-                    onScroll: (offset) => _gridOffset = offset,
-                    onItem: _openItem,
-                  )
-                : CalendarWeekView(
-                    controller: c,
-                    gutter: gutter,
-                    gridKey: _gridKey,
-                    initialOffset: _gridOffset,
-                    onScroll: (offset) => _gridOffset = offset,
-                  ),
+            child: PeriodSwipe(
+              period: c.periodDays.first,
+              onNext: c.next,
+              onPrevious: c.previous,
+              child: c.view == CalendarView.day
+                  ? CalendarDayView(
+                      controller: c,
+                      gutter: gutter,
+                      gridKey: _gridKey,
+                      initialOffset: _gridOffset,
+                      onScroll: (offset) => _gridOffset = offset,
+                      onItem: _openItem,
+                    )
+                  : CalendarWeekView(
+                      controller: c,
+                      gutter: gutter,
+                      gridKey: _gridKey,
+                      initialOffset: _gridOffset,
+                      onScroll: (offset) => _gridOffset = offset,
+                    ),
+            ),
           ),
         ),
       ),
