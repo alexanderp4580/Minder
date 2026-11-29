@@ -2,17 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../domain/calendar_layout.dart';
 import '../domain/item.dart';
 import 'tokens.dart';
 import 'item_colours.dart';
-
-class _Span {
-  _Span(this.item, this.first, this.last, this.before, this.after);
-  final Item item;
-  final int first, last;
-  final bool before, after;
-  int lane = 0;
-}
 
 /// A full week owns event lanes so a bar can cross day columns without gaps.
 class CalendarWeek extends StatelessWidget {
@@ -33,39 +26,8 @@ class CalendarWeek extends StatelessWidget {
   DateTime _day(int d) => DateTime(start.year, start.month, start.day + d);
   @override
   Widget build(BuildContext context) {
-    final spans = <_Span>[];
-    for (final item in items) {
-      final days = [
-        for (var d = 0; d < 7; d++)
-          if (item.occursOn(_day(d))) d,
-      ];
-      if (days.isNotEmpty) {
-        spans.add(
-          _Span(
-            item,
-            days.first,
-            days.last,
-            item.occursOn(_day(-1)),
-            item.occursOn(_day(7)),
-          ),
-        );
-      }
-    }
-    spans.sort((a, b) {
-      final byLength = (b.last - b.first).compareTo(a.last - a.first);
-      return byLength != 0 ? byLength : a.item.id.compareTo(b.item.id);
-    });
-    final lanes = <List<_Span>>[];
-    for (final s in spans) {
-      var lane = 0;
-      while (lane < lanes.length &&
-          lanes[lane].any((t) => s.first <= t.last && s.last >= t.first)) {
-        lane++;
-      }
-      if (lane == lanes.length) lanes.add([]);
-      s.lane = lane;
-      lanes[lane].add(s);
-    }
+    final spans = assignLanes(items, start, 7);
+    final lanes = spans.fold(0, (n, s) => math.max(n, s.lane + 1));
     final dateHeight = math.max(
       44.0,
       MediaQuery.textScalerOf(context).scale(16) * 1.2 + 16,
@@ -76,7 +38,7 @@ class CalendarWeek extends StatelessWidget {
       MediaQuery.textScalerOf(context).scale(12) * 1.4 + 4,
     );
     final laneHeight = barHeight + 4;
-    final height = dayHeight + lanes.length * laneHeight;
+    final height = dayHeight + lanes * laneHeight;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth / 7;
