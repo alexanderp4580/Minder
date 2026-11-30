@@ -27,6 +27,15 @@ Screenshots from the browser scenario: [month](local-calendar.png), [week](local
 
 The owner asked to replace string comparisons such as `'in_progress'` with enums and to scan for other slop. Every closed value set is now a typed enum on both sides with the wire spelling unchanged (Go named string constants, Dart enhanced enums with `WireValue`); SQL binds the constants. The client's `dismissed` capture status was dead (the server never sends it) and is gone. Three month/day name tables became `date_names.dart`, hand-written ISO dates became `isoDate`, and `setAttributes` lost its repeated clear-then-set pairs.
 
+## Release checks (2026-11-30)
+
+| Check | Result |
+|---|---|
+| `toolchain/check` on `da986cc` | Exit 0; 290 Flutter tests passed |
+| Release web build and `local-check`, `reminder-local-check`, `calendar-local-check`, `board-local-check`, `place-lookup-local-check`, `email-local-check` | All exit 0; week and day screenshots inspected |
+| Coolify deployment `quf9pkwyswk88wvmusx59wj0` of `da986cc` | Finished, running:healthy, schema 6, no migration |
+| APK 0.15.0 (code 2043) | Built, signer matches 0.13.3, sent to Telegram |
+
 ## Not verified
 
 - No Android emulator; phone rendering and swipe feel need the owner's phone.

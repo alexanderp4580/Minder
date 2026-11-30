@@ -1,6 +1,12 @@
 # Handoff
 
-State on 2026-11-16. Production runs `6221d54` (Kanban board, hardening, prompt caching and the 0.14.3 web fixes; app 0.14.3+42) from branch `guided-email-review`, deployed with the Coolify pin set to that commit under `git_branch` `main` (deployment `7tiud1jyrlszfo7hnh1gtfa4`, finished, running:healthy after a brief unhealthy start, schema 6, no migration). Rollback pin: `2a2633f`. `main` still sits at `2a2633f`; merging needs the owner. Earlier state: production ran the commit recorded under Markdown rendering below (earlier: `595ff92`) from `main` (Coolify deployment `vcvphgkmkrhscifpitwnhvfk`, finished, running:healthy, schema 6, no migration, startup log clean: no warnings or errors in the last 40 lines, `serper_key_set=true`, private tracing still configured until `2026-11-15T20:56:21Z`). The previous runtime is `739d110` (also schema 6). `main` holds every branch, including `guided-email-review`, merged at the owner's request. The Coolify app is pinned to `main` at that commit. App 0.13.3+38 is below. Production runs the matching server.
+State on 2026-11-30. Production runs `da986cc` from `main` (calendar Day and Week views and typed value sets; app 0.15.0+43): Coolify deployment `quf9pkwyswk88wvmusx59wj0`, finished, running:healthy, schema 6, no migration, no warnings or errors at startup. Rollback pin: `6221d54`. `main` holds all merged work. The unfinished board clean-up from 2026-11-16 (tickets BRD-01 to BRD-18) is not in `main`; a copy is in `.local/archive/board-cleanup-2026-11-16`.
+
+## Calendar Day and Week views (0.15.0+43)
+
+The calendar has a Day, Week and Month switch with Today beside it. Week columns open their day; a day block opens its item card in a sheet. Swipes move between days, weeks and months. Closed value sets are typed enums on the server and in the app; wire spelling is unchanged. Spec, plan and evidence: [design](docs/superpowers/specs/2026-11-29-calendar-week-day-design.md), [plan](docs/superpowers/plans/2026-11-29-calendar-week-day.md), [evidence](docs/evidence/calendar-week-day.md). No schema change.
+
+APK `.local/artifacts/Minder-0.15.0-arm64.apk`: 19,620,858 bytes, SHA-256 `0399f2aed45fdf75ac3be3c5dec59a34756a517c9a1171e66b0a3fdbbc8c6544`, version code 2043, signer matches 0.13.3. Sent to Telegram on 2026-11-30. Not verified on a phone.
 
 ## Kanban board (0.14.3+42)
 
@@ -12,7 +18,7 @@ Hardening after review (0.14.2): the agent no longer sends an item version (`com
 
 **Prompt caching (server only).** OpenRouter requests mark two cache breakpoints (`cache_control` ephemeral): the stable rules at the start of the system message, which follow the tools in the cached prefix, and the turn's own message. The clock and owner data come after the first breakpoint. Real Haiku 5.5 runs through `toolchain/real-model-board-check`: prompt about 17,000 tokens, 16,533 read from cache after the first call, cost per 3-call run $0.0056 before and $0.0013 after. The `model response` log line carries `cached_tokens`. **Model credit.** The OpenRouter account ran out of credit on 2026-11-16 (HTTP 402); the owner topped it up (45 credits). The earlier preparation real-model failures coincided with the 402s; rerun `real-model-agent-check --preparation` to confirm.
 
-`toolchain/check` exited 0 (237 Flutter tests); the board, calendar, reminder, email and chat browser scenarios passed on release web. Work is on branch `guided-email-review` in the `Minder-m0-chat` worktree and is not merged to `main`.
+`toolchain/check` exited 0 (237 Flutter tests); the board, calendar, reminder, email and chat browser scenarios passed on release web. Merged to `main`.
 
 ## Notes match chat (0.13.3+38)
 
@@ -101,7 +107,7 @@ Latest reset on 2026-11-14, after the 0.12.0 review-composer and scheduling rele
 
 2026-11-14, at the owner's request: cleared production items, chat/events, pending/audit records, reminders, captures, receipts, provenance and email files with no backup. Preserved 90 usage rows and one push registration. Integrity and foreign-key checks passed; the container restarted healthy and restores the five default profiles. The owner also asked to remove every backup: `/var/backups/minder` is empty and the Coolify `minder-email` backup is gone. No backups of Minder data exist now. The owner asked for another reset after the one-agent deployment; it also cleared the new `agent_turn` and `source` tables (usage 93 rows and the push registration kept, no backup, integrity ok). Close and reopen the phone app before testing.
 
-## Guided email review (branch `guided-email-review`)
+## Guided email review (merged)
 
 Revision 2 is complete at source commit `fbbe18d`. All five browser scenarios passed. APK 0.10.1 reached Telegram once (message 2029). Base `main` remains `679441b`. The branch is pushed and deployed for phone testing, and remains unmerged. Work stays inline in `Minder-m0-chat`; phone review and owner approval gate merging.
 
