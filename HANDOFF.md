@@ -1,6 +1,6 @@
 # Handoff
 
-State on 2026-11-30. At local release verification, production ran `22f928f` from `main` (calendar pager; 0.15.2+45), Coolify deployment `yle5qu3idgtge0bzllyyymjx`, running:healthy, schema 6. The board cleanup is prepared as app 0.16.0+47. The owner explicitly requested its APK and all work merged into clean `main`.
+State on 2026-11-30. Production runs `2f6a00d` from `main` (app 0.16.0+47). Coolify deployment `nfvvjgmvxwu8yvqaraup3qjd` finished; application read-back is running:healthy on that commit. No schema change. Rollback pin: `22f928f`. All release work is merged and pushed to `main`; both merged feature branches are deleted. The owner explicitly authorized completion, the APK and merging this release.
 
 ## Board cleanup (0.16.0+47)
 
@@ -10,7 +10,7 @@ BRD-01 through BRD-18 have recorded outcomes: 17 Done and BRD-17 Won't fix. The 
 
 Disposable Android 15 x64 emulator: native keyboard add, Start, Undo, Done, Reopen, refresh after a background change, navigation and Undo dismissal passed. The reusable check is `toolchain/android-board-check.py`. Physical-phone review remains unverified.
 
-Release APK `.local/artifacts/Minder-0.16.0-arm64.apk`: 19,751,954 bytes, version code 2047, package `io.liveleds.minder`, arm64 only, signature verified and matching 0.15.2. SHA-256 `d338f2b74df25ad4bcabdb88740be44f4e7aa1702f673970b6ca7a63c0183986`. Its compiled API address is production, with no emulator address.
+Release APK `.local/artifacts/Minder-0.16.0-arm64.apk`: 19,751,954 bytes, version code 2047, package `io.liveleds.minder`, arm64 only, signature verified and matching 0.15.2. SHA-256 `d338f2b74df25ad4bcabdb88740be44f4e7aa1702f673970b6ca7a63c0183986`. Its compiled API address is production, with no emulator address. Telegram confirmed delivery as message 2248 (matching file size).
 
 Evidence: [board cleanup](docs/evidence/board-cleanup.md), [tickets](docs/tickets/AGENTS.md). Original older worktree edits are preserved in a named Git stash and the existing private archive; the completed version is this release.
 
