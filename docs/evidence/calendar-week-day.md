@@ -51,6 +51,7 @@ The owner asked to replace string comparisons such as `'in_progress'` with enums
 Goldens `calendar.png`, `calendar-details.png`, `calendar-day.png` and `calendar-week.png` were regenerated and opened: true block heights, `09:00–09:30` on the card, Ends and Duration rows for a duration item, clipped bar titles. Mockups were regenerated from `/tmp/mock/gen.py` (outside the repository) and re-rendered.
 
 `toolchain/check` exited 0 (304 Flutter tests). Release web built; `local-check`, `reminder-local-check`, `calendar-local-check`, `board-local-check`, `place-lookup-local-check` and `email-local-check` exited 0.
+Coolify deployment `tuzsvxomhc48dzrum977pqeg` of `501667a`: finished, running:healthy, schema 6, no migration. APK 0.15.1 (code 2044) sent to Telegram.
 
 ## Not verified
 
