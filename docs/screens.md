@@ -83,10 +83,11 @@ Serves: requirements §1.2, §5.2, §6.2, §7.
 
 ## Calendar
 
-Month grid and agenda with a Delete control on each card, with the fixed Calendar orbital artwork behind the content. The month heading and year sit beside grouped month arrows.
-Today sits beside the selected date in the agenda header.
-The whole page scrolls on short screens. Spacing and selection rules are in [foundation.md](foundation.md).
-Behaviour is in [calendar-spec.md](calendar-spec.md). The mockup is `mockups/calendar.html` with `mockups/calendar.png`.
+Day, Week and Month views with the fixed Calendar orbital artwork behind the content. A view row holds the Day / Week / Month segment control and Today; the period heading sits beside grouped arrows. Swipe left or right to move one period.
+Month: the grid and the agenda with a Delete control on each card; the whole page scrolls on short screens.
+Week: day headers, all-day lanes and seven time columns; a day opens the day view.
+Day: all-day bars and a minute-by-minute time grid; an item opens its agenda card in a sheet.
+Spacing and selection rules are in [foundation.md](foundation.md). Behaviour is in [calendar-spec.md](calendar-spec.md). Mockups: `mockups/calendar.html` (month) and `mockups/calendar-week-day.html` (week, day, item sheet), with their PNGs.
 
 ## Board
 

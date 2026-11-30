@@ -1,0 +1,32 @@
+# Calendar week and day views: evidence
+
+Design: [calendar week and day design](../superpowers/specs/2026-11-29-calendar-week-day-design.md). Plan: [plan](../superpowers/plans/2026-11-29-calendar-week-day.md). Branch `calendar-views`, built on `ad0ceef`, which was merged to `main` first at the owner's request on 2026-11-29.
+
+## Design checks
+
+- Mockups `docs/mockups/calendar.html` and `calendar-week-day.html` were generated from one data set and rendered with Playwright at 412 px and scale 2. The first render had three defects, all fixed before the code: a phone frame with raw HTML in its `aria-label` that pushed the header down 21 px; a `.cal-time` grid class that clashed with the agenda's `.cal-time` label (the card grew to 1,456 px); and week titles broken mid-word ("Stan dup"), now one line with an ellipsis.
+- Design review changes, recorded in the spec: week columns are the buttons (blocks would be under 44 px wide), blocks are at least 44 px high, the header and all-day area stay fixed over a scrolling grid, all-day areas are capped, the month agenda takes no swipes, Today moves to the view row, the now line is Text, not Signal.
+- Brand check: Signal only on the selected segment, the selected-day frame and the active tab; square corners; no text under 12 px; 44 px targets except more than seven overlapping items in a day and windows under 344 px wide.
+- `brand/index.html` calendar example and rules were updated; the guide rendered at 1280 and 390 px without page overflow. The example's bottom bar, which sat outside its frame and listed two items before this change, now sits inside with Chat, Board and Calendar.
+
+## Local checks (2026-11-30)
+
+| Check | Result |
+|---|---|
+| New tests failed before the code (`calendar_layout_test.dart`, `calendar_views_test.dart`) | Compile failures for the missing functions, then 11 day-view, 7 week-view and 5 swipe failures; then passed |
+| Goldens `calendar.png`, `calendar-day.png`, `calendar-week.png` | Opened and compared with the mockups. The first month golden showed the segment fill missing (`Ink` painted under the orbital artwork); segments now have their own `Material`. The first day golden had a full-width divider; it now sits inside the gutters |
+| `toolchain/run flutter flutter test` | 290 passed |
+| `toolchain/run go go test -race ./...` | 18 packages ok |
+| Calendar browser scenario against release web built from `ad0ceef` | Failed waiting for the Week button (expected) |
+| `toolchain/calendar-local-check` on this branch's release web | PASS: week opens its day, the day block opens its card, Next day and a right mouse swipe move between days |
+| `local-check`, `reminder-local-check`, `board-local-check`, `place-lookup-local-check`, `email-local-check` | PASS. The email scenario first failed: the fixture dates one appointment 5 days from today (4 December) while the scenario read a fixed November window; it now merges a fixed and a relative window |
+
+Screenshots from the browser scenario: [month](local-calendar.png), [week](local-calendar-week.png), [day](local-calendar-day.png).
+
+## Clean-up in the same branch
+
+The owner asked to replace string comparisons such as `'in_progress'` with enums and to scan for other slop. Every closed value set is now a typed enum on both sides with the wire spelling unchanged (Go named string constants, Dart enhanced enums with `WireValue`); SQL binds the constants. The client's `dismissed` capture status was dead (the server never sends it) and is gone. Three month/day name tables became `date_names.dart`, hand-written ISO dates became `isoDate`, and `setAttributes` lost its repeated clear-then-set pairs.
+
+## Not verified
+
+- No Android emulator; phone rendering and swipe feel need the owner's phone.

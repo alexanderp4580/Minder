@@ -9,6 +9,7 @@ Items, built-in profile defaults, proposals, chat values, recurrence, reminder p
 # Local Contracts
 
 Use the standard library only. Keep HTTP, SQL, SDKs and adapter imports out.
+`enums.go` types every closed value set as a named string with constants: `ItemStatus`, `ItemKind`, `ItemColor`, `LocationKind`, `DateEnd`, `EntryKind`, `ChangeAction`, `ChangeState`, `CaptureStatus`, `CandidateState`, `CoverageStatus`, `ReminderState`, `ReminderAction`, `Frequency` and `Actor`; `TurnKind`, `TurnState`, `SourceKind`, `LookupKind`, `FailureReason` and the error `Code` live beside their values. Constants keep the wire spelling, so JSON and stored rows do not change. Compare against constants, never string literals; SQL binds them as arguments. A closed firing stores the `ReminderAction` that closed it (`ReminderAction.Closed`).
 `Complete` advances recurrence; `SnoozeAt` uses the item zone. UTC storage times retain their item timezone.
 `CaptureQuestion` (`id`, `text`, `options`) also decodes a bare string, the form older stored captures use. `ProjectReminder` derives a schedule projection; persistence writes it atomically with item/profile changes. An item may hold `reminder_offsets_minutes` (10, 30, 60, 120, 1440, 2880, 4320, 10080; `NormalizeOffsets` sorts longest first). `NextReminder` picks the earliest offset after a time, drops past offsets and anchors date-only items at 09:00 local.
 

@@ -80,12 +80,15 @@ The calendar follows the Layout section of the brand guide.
 - The calendar content column is at most 520 px wide. Side gutters are 24 px at widths of 360 px and above.
 - At narrower widths, reduce gutters to preserve seven 44 px day targets. The whole page scrolls on short screens.
 - Leave 16 px after the header rule before month navigation. Show the month at 24 px, with the year below at 14 px.
-- Group the two 44 px month arrows with an 8 px gap. Today sits beside the agenda date.
+- Leave 16 px after the header rule before the view row: the Day / Week / Month segment control (44 px, Edge outlines on Panel, 14 px bold labels; the selected segment has a Signal fill and White text) and Today, 16 px apart. Leave 16 px before the period bar.
+- Group the two 44 px period arrows with an 8 px gap. Today stays outside that group.
 - Leave 24 px before weekday labels, then 12 px before the date grid.
 - Day targets are 56 px high, with 8 px between weeks. The selected frame is 44 × 44 px at normal text size.
 - Grow day rows and selection frames when enlarged text needs more height. Keep the date and markers visible.
 - Leave 32 px between the grid and agenda, and 16 px between the agenda heading and cards.
 - Agenda cards use 20 px padding, an 18 px title and a Line outline. Leave 16 px between cards.
+- Week and day time grids use 60 px per hour, a 36 px hour column with 12 px Muted labels and Line hour rules. Blocks are at least 44 px high, use the item colour at 28 % over Panel with a 2 px colour edge and 12 px text. The now line is 1 px Text with an 8 px square; it is not Signal.
+- Week: leave 24 px after the period bar before the day headers, 8 px before the all-day lanes and 8 px before the grid. Day: leave 16 px after the period bar before the 44 px all-day bars (8 px apart) and 8 px before the grid.
 
 ## Content controls and links
 

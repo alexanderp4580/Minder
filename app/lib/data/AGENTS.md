@@ -24,6 +24,8 @@ Capture JSON retains the full candidate proposal as read-only detail fields; ori
 
 `entryFromJson` reads the optional `options` list; an absent list is empty.
 
+Wire spellings become domain enums through `fromWire`. Unknown values fall back so one new value cannot fail a whole load: item status → open, capture status → ready for review, change state → failed, other kinds and actions → null; candidates in an unknown or superseded state are left out. A closed reminder firing reads as handled unless it is superseded or cancelled.
+
 `BoardApi` implements `BoardRepository` over the shared `ChatApi.request` function: `GET /v1/board`, `POST /v1/items` (title) and `POST /v1/items/{id}/status` (expected version and status); delete goes through the injected `ItemDeletion`. A 409 sets `RepositoryFailure.conflict`. `boardFromJson` tolerates a missing column.
 
 # Work Guidance

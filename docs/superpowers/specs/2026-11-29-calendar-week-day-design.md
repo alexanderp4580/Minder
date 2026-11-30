@@ -1,6 +1,6 @@
 # Calendar week and day views
 
-Status: requested by the owner on 2026-11-29 with full autonomy ("spec it out, make designs, verify against the brand guide and the app, review, implement, deploy, send the APK"). The owner asked for a day view "similar to Google Calendar, where I can see all minute by minute vertically". Inline execution, no sub-agents. Review findings are applied in the text; the review record is at the end.
+Status: implemented on 2026-11-30. Requested by the owner on 2026-11-29 with full autonomy ("spec it out, make designs, verify against the brand guide and the app, review, implement, deploy, send the APK"). The owner asked for a day view "similar to Google Calendar, where I can see all minute by minute vertically". Inline execution, no sub-agents. Review findings are applied in the text; the review record is at the end.
 
 ## Intent
 

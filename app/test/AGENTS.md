@@ -29,6 +29,8 @@ Connection status tests cover the grace period, the header icon, recovery, no ba
 
 Offer card tests (`offer_card_test.dart`) cover wire options, the card and its two buttons, the exact text a tap sends, buttons only on the newest offer, waiting buttons and plain minder entries.
 
+Calendar views: `calendar_layout_test.dart` (period ranges and steps, all-day rule, minute blocks, overlap columns, midnight split, opening minute, lanes), `calendar_views_test.dart` (controller views, the view row, period titles, the day grid, the item sheet, the week columns and headers, swipes and the slide) with goldens `calendar-day.png` and `calendar-week.png`. `calendar_fakes.dart` holds the calendar fakes and font loading; `FakeItems` returns overlapping items like the server.
+
 Board tests: `board_api_test.dart` (routes, wire, conflict flag), `board_controller_test.dart` (load, move, Undo, busy, conflict, add, delete, disposal) and `board_screen_test.dart` (narrow tabs, wide columns, card buttons, move and Undo, add field, empty and error states, task sheet, delete dialog, the bar and 320 px at 1.4× text). `board_fakes.dart` holds the shared fake repository. Bottom bar tests cover three equal items and enlarged text.
 
 # Work Guidance

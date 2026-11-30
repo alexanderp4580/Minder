@@ -3,6 +3,15 @@ const {chromium}=require(process.env.MINDER_PLAYWRIGHT||'/home/deck/SketchBook/P
 (async()=>{
  const {signedHeaders}=await import('../email-worker/worker.mjs');
  const url=process.env.MINDER_URL;
+ // Fixture items use fixed November 2026 dates or dates relative to today; read both
+ // windows (each within the 62-day limit) and merge them by ID.
+ async function allItems(query=''){
+  const day=86400000,now=Date.now(),iso=t=>new Date(t).toISOString().replace(/\.\d{3}Z$/,'Z');
+  const windows=[['2026-11-01T00:00:00Z','2026-12-31T00:00:00Z'],[iso(now-day),iso(now+31*day)]];
+  const byId=new Map();
+  for(const [from,to] of windows){for(const i of await fetch(url+'/v1/items?from='+from+'&to='+to+query).then(r=>r.json()))byId.set(i.id,i);}
+  return [...byId.values()];
+ }
  const entriesOf=history=>{if(!Array.isArray(history))throw new Error('chat history is not a list: '+JSON.stringify(history).slice(0,300));return history;};
  const raw=Buffer.from('From: Owner <owner@example.com>\r\nSubject: Trip confirmation\r\nContent-Type: multipart/mixed; boundary=trip\r\n\r\n--trip\r\nContent-Type: text/plain\r\n\r\nHotel booking ABC123 and return flight.\r\n--trip\r\nContent-Type: text/calendar\r\nContent-Disposition: attachment; filename=hotel.ics\r\n\r\nBEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:hotel-abc123\r\nDTSTART;VALUE=DATE:20261112\r\nDTEND;VALUE=DATE:20261115\r\nSUMMARY:Hotel booking\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n--trip--\r\n');
  const sign=async(bytes,id)=>signedHeaders({key:Uint8Array.from(Buffer.from(process.env.MINDER_EMAIL_TEST_KEY,'base64'))},{from:'owner@example.com',to:'assistant@example.net',dmarc:'pass'},bytes,Math.floor(Date.now()/1000),id);
@@ -13,7 +22,7 @@ const {chromium}=require(process.env.MINDER_PLAYWRIGHT||'/home/deck/SketchBook/P
  for(let n=0;n<100;n++){source=await fetch(url+'/v1/captures/'+id).then(r=>r.json());if(source.candidates.length===2)break;await new Promise(resolve=>setTimeout(resolve,100));}
  assert.deepEqual(source.candidates.map(c=>c.state),['pending','queued'],'only the first appointment is published');
  assert.deepEqual(await fetch(url+'/v1/captures/'+id+'/attachments/original').then(r=>r.arrayBuffer()).then(b=>Buffer.from(b)),raw);
- assert.equal((await fetch(url+'/v1/items?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z').then(r=>r.json())).length,0);
+ assert.equal((await allItems()).length,0);
  const browser=await chromium.launch({executablePath:process.env.MINDER_CHROMIUM||'/home/deck/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome',args:['--no-sandbox']});
  let page;
  try{
@@ -48,16 +57,16 @@ const {chromium}=require(process.env.MINDER_PLAYWRIGHT||'/home/deck/SketchBook/P
   assert.ok(tripChat.includes('Appointment 2 of 2: Return flight'),'progress is announced');assert.ok(tripChat.includes('Done: 2 added, 0 skipped.'),'the review ends with a summary');
   await page.getByText('Calendar',{exact:true}).click();await page.waitForTimeout(500);
   await page.screenshot({path:'.local/email-calendar.png'});
-  const items=await fetch(url+'/v1/items?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z&timezone=Europe%2FAmsterdam').then(r=>r.json());assert.equal(items.length,2);assert.equal(items.find(i=>i.title==='Return flight').end_local,'2026-11-21T14:00');
+  const items=await allItems('&timezone=Europe%2FAmsterdam');assert.equal(items.length,2);assert.equal(items.find(i=>i.title==='Return flight').end_local,'2026-11-21T14:00');
   const cancellation=Buffer.from('From: Owner <owner@example.com>\r\nSubject: Booking cancellation\r\n\r\nCancel hotel booking ABC123.');
   const cancelledReceipt=await fetch(url+'/v1/email/ingest',{method:'POST',body:cancellation,headers:await sign(cancellation,'cancellation')});assert.equal(cancelledReceipt.status,201);const cancellationId=(await cancelledReceipt.json()).capture_id;
   let cancellationReview;
   for(let n=0;n<100;n++){cancellationReview=await fetch(url+'/v1/captures/'+cancellationId).then(r=>r.json());if(cancellationReview.status==='ready-for-review')break;await new Promise(resolve=>setTimeout(resolve,100));}
   assert.equal(cancellationReview.status,'ready-for-review');
   const cancelProposal=cancellationReview.candidates.find(candidate=>candidate.state==='pending');assert.equal(cancelProposal.proposal.action,'cancel_item');
-  const beforeCancellation=await fetch(url+'/v1/items?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z').then(r=>r.json());assert.equal(beforeCancellation.find(item=>item.title==='Hotel booking').status,'open');
+  const beforeCancellation=await allItems();assert.equal(beforeCancellation.find(item=>item.title==='Hotel booking').status,'open');
   assert.equal((await fetch(url+'/v1/changes/'+cancelProposal.change_id+'/confirm',{method:'POST'})).status,200);
-  const afterCancellation=await fetch(url+'/v1/items?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z').then(r=>r.json());assert.equal(afterCancellation.find(item=>item.title==='Hotel booking').status,'cancelled');assert.equal(afterCancellation.find(item=>item.title==='Return flight').status,'open');
+  const afterCancellation=await allItems();assert.equal(afterCancellation.find(item=>item.title==='Hotel booking').status,'cancelled');assert.equal(afterCancellation.find(item=>item.title==='Return flight').status,'open');
   // Appointment flow: received card, a separate question message with quick replies, then one complete item.
   const fitting=Buffer.from('From: Owner <owner@example.com>\r\nSubject: Contact lens fitting\r\n\r\nContact lens fitting at Specsavers. Booking reference AB12CD. Phone 020-1234567. Email desk@example.com. Website https://example.com.');
   const fittingReceipt=await fetch(url+'/v1/email/ingest',{method:'POST',body:fitting,headers:await sign(fitting,'fitting')});assert.equal(fittingReceipt.status,201);const fittingId=(await fittingReceipt.json()).capture_id;
@@ -96,7 +105,7 @@ const {chromium}=require(process.env.MINDER_PLAYWRIGHT||'/home/deck/SketchBook/P
   for(let n=0;n<100;n++){const history=await fetch(url+'/v1/chat?after=0&limit=100').then(r=>r.json());const preview=entriesOf(history).find(e=>e.kind==='preview'&&e.capture_id===fittingId);if(preview&&preview.change.reminder_offsets_minutes.includes(120))break;await new Promise(resolve=>setTimeout(resolve,100));}
   await page.getByRole('button',{name:'Confirm',exact:true}).last().click();
   let saved;
-  for(let n=0;n<100;n++){const all=await fetch(url+'/v1/items?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z').then(r=>r.json());saved=all.find(i=>i.title==='Contact lens fitting');if(saved)break;await new Promise(resolve=>setTimeout(resolve,100));}
+  for(let n=0;n<100;n++){const all=await allItems();saved=all.find(i=>i.title==='Contact lens fitting');if(saved)break;await new Promise(resolve=>setTimeout(resolve,100));}
   assert.ok(saved,'the appointment must be saved');assert.equal(saved.location,'Kinkerstraat 123, Amsterdam');assert.equal(saved.duration_minutes,45);assert.equal(saved.notes,'- Bring your current glasses');assert.equal(saved.phone,'020-1234567');assert.equal(saved.email,'desk@example.com');assert.equal(saved.website,'https://example.com');assert.equal(saved.booking_reference,'AB12CD');assert.deepEqual(saved.reminder_offsets_minutes,[1440,120,60]);
   await page.screenshot({path:'.local/email-appointment.png'});
   // Three appointments, one a Teams meeting: reviewed one at a time, durations answered by the model.
@@ -115,7 +124,7 @@ const {chromium}=require(process.env.MINDER_PLAYWRIGHT||'/home/deck/SketchBook/P
   assert.equal((await fetch(url+'/v1/changes/'+checkupsCapture.candidates[1].change_id+'/discard',{method:'POST'})).status,200);
   checkupsCapture=await capture(c=>c.candidates[2].state==='pending');assert.equal((await fetch(url+'/v1/changes/'+checkupsCapture.candidates[2].change_id+'/confirm',{method:'POST'})).status,200);
   texts=await chatTexts();assert.equal(texts[texts.length-1],'Done: 2 added, 1 skipped.','the review ends with a summary');
-  const checkupItems=(await fetch(url+'/v1/items?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z').then(r=>r.json())).filter(i=>['Dentist','Checkup','Follow-up'].includes(i.title));assert.deepEqual(checkupItems.map(i=>i.title).sort(),['Dentist','Follow-up']);assert.deepEqual(checkupItems.find(i=>i.title==='Dentist').details,[{label:'Meeting link',value:'https://teams.example/join/dentist'}]);
+  const checkupItems=(await allItems()).filter(i=>['Dentist','Checkup','Follow-up'].includes(i.title));assert.deepEqual(checkupItems.map(i=>i.title).sort(),['Dentist','Follow-up']);assert.deepEqual(checkupItems.find(i=>i.title==='Dentist').details,[{label:'Meeting link',value:'https://teams.example/join/dentist'}]);
   // A model failure while reading is reported in chat, keeps the original and recovers with Retry.
   const failureRaw=Buffer.from('From: Owner <owner@example.com>\r\nSubject: Failure report check\r\n\r\nfailure-report-check: three appointments and a questionnaire.');
   const failureReceipt=await fetch(url+'/v1/email/ingest',{method:'POST',body:failureRaw,headers:await sign(failureRaw,'failure-report')});assert.equal(failureReceipt.status,201);const failureId=(await failureReceipt.json()).capture_id;
