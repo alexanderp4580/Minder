@@ -97,7 +97,7 @@ class CalendarAgenda extends StatelessWidget {
         ),
         const SizedBox(height: Tokens.relatedGap),
         CalendarLoadError(controller: c),
-        if (items.isEmpty && c.error == null && !c.loading)
+        if (items.isEmpty && c.error == null && c.covers(c.selected))
           const Text('Nothing planned.', style: TextStyle(color: Tokens.muted)),
         for (final item in items)
           CalendarItemCard(

@@ -13,7 +13,7 @@ Status 2026-11-30. The owner asked for a calendar page with month, week and day 
 - Switching views keeps the selected day: Week shows its week, Day shows it, Month shows its month.
 - Under the grid, the agenda lists the items of the selected day, earliest first. Each entry shows the time (`09:00–09:30` when the item has an end or a duration), the title and small tags for duration, priority, location, list and repeat. A finished item is struck through. Each card has a Delete control (a 44 px square at the top right). It opens a dialog with the server preview of what the delete removes, with Delete and Keep it. Leaving the dialog any other way keeps the item and discards the preview. A repeating item says that all occurrences go. Delete removes the item and its data and cannot be undone from the calendar; Undo is on the chat result card.
 - An item sits on its start day, else its deadline day. An item with neither does not show. An item with a start shows "09:00". An item with only a deadline shows "Due 17:00".
-- An empty day says "Nothing planned."
+- An empty day says "Nothing planned." once its items are known; a reload or a swipe does not hide and re-show it.
 - Without a connection, the page keeps its last items and shows the error with a Retry button.
 - Agenda times show in the device time zone. Expanded start/end rows use source wall clocks and timezones when supplied.
 - The authored Calendar orbital artwork sits behind the page. Motion and accessibility rules live in the foundation.

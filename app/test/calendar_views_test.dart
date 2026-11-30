@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -356,6 +358,38 @@ void main() {
   });
 
   group('Day view', () {
+    testWidgets('a loaded empty day keeps its text while the next loads', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final repo = PendingItems();
+      final pending = CalendarController(
+        repo,
+        now: () => DateTime(2026, 11, 26, 10),
+      );
+      addTearDown(pending.dispose);
+      final first = pending.setView(CalendarView.day);
+      repo.completeLoad(0, []);
+      await first;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: Tokens.theme,
+          home: CalendarScreen(controller: pending),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing planned.'), findsOneWidget);
+      unawaited(pending.next());
+      await tester.pumpAndSettle();
+      expect(pending.loading, isTrue);
+      expect(find.text('Nothing planned.'), findsOneWidget);
+      unawaited(pending.next());
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing planned.'), findsNothing);
+    });
+
     testWidgets('a day block starts at its minute and lasts its length', (
       tester,
     ) async {

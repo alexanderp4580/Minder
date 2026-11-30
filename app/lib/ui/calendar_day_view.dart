@@ -39,7 +39,7 @@ class CalendarDayView extends StatelessWidget {
       for (final item in c.items)
         if (isAllDay(item) && item.occursOn(day)) item,
     ];
-    final empty = !c.loading && !c.items.any((i) => i.occursOn(day));
+    final empty = c.covers(day) && !c.items.any((i) => i.occursOn(day));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

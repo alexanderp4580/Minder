@@ -10,7 +10,7 @@ ChatController, CalendarController, BoardController, NotificationController and 
 
 Use domain repository/device interfaces directly. Keep transport maps and routes out.
 Flutter foundation supplies ChangeNotifier; UI widgets and data implementations do not belong here.
-Calendar requests ignore superseded results. A calendar load fetches the current, previous and next periods (three requests within the server's 62-day limit) and merges them by item ID, so the pager's neighbouring pages have items; `showPeriod` shows the period a swipe settled on. `CalendarController.returnsToWeek` is true while a day opened from the week shows; a view change and `openPage` (opening the page) clear it. Notification state reflects registration and permission.
+Calendar requests ignore superseded results. A calendar load fetches the current, previous and next periods (three requests within the server's 62-day limit) and merges them by item ID, so the pager's neighbouring pages have items; `showPeriod` shows the period a swipe settled on. `covers(day)` is true for days in the last good load's window, so a known empty day says "Nothing planned." during a reload instead of blinking. `CalendarController.returnsToWeek` is true while a day opened from the week shows; a view change and `openPage` (opening the page) clear it. Notification state reflects registration and permission.
 Disposed notification controllers stop work after pending native results and leave unhandled actions for retry.
 Controllers cancel their own work; they do not close injected shared repositories.
 

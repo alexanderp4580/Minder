@@ -28,6 +28,16 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
   int _request = 0;
   List<Item> _items = [];
 
+  /// The days the last good load covered: the previous, current and next periods.
+  ({DateTime from, DateTime to})? _loaded;
+
+  bool covers(DateTime day) {
+    final loaded = _loaded;
+    return loaded != null &&
+        !day.isBefore(loaded.from) &&
+        day.isBefore(loaded.to);
+  }
+
   static DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);
 
   /// The Monday on or before the first of the month.
@@ -89,15 +99,17 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
     notifyListeners();
     try {
       // The pager shows the previous and next periods while a drag moves between them.
-      final lists = await Future.wait([
+      final ranges = [
         for (final step in const [0, -1, 1])
-          _fetch(periodRange(view, stepSelected(view, anchor, step))),
-      ]);
+          periodRange(view, stepSelected(view, anchor, step)),
+      ];
+      final lists = await Future.wait(ranges.map(_fetch));
       if (_disposed || request != _request) return;
       _items = {
         for (final list in lists)
           for (final item in list) item.id: item,
       }.values.toList();
+      _loaded = (from: ranges[1].from, to: ranges[2].to);
       error = null;
     } catch (e) {
       if (_disposed || request != _request) return;
