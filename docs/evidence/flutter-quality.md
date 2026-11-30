@@ -1,6 +1,6 @@
 # Flutter quality checks
 
-Verified locally on 2026-11-30, branch `flutter-quality`. The owner approved applying the audited recommendation and fixing its actionable findings. Production and the release APK remain unchanged.
+Verified locally on 2026-11-30, branch `flutter-quality`. The owner approved applying the audited recommendation and fixing its actionable findings. Release verification for the combined 0.16.1 build is recorded in [Go quality evidence](go-quality.md).
 
 ## Policy
 

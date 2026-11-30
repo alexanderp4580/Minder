@@ -1,6 +1,6 @@
 # Go quality migration implementation plan
 
-> Execute inline with executing-plans. The owner requested completion of the existing Go migration and fixes. Continue on `go-quality`.
+> Executed inline with executing-plans. The owner requested completion of the existing Go migration and fixes, then authorized its release. The work is merged into `main`.
 
 **Goal:** Turn the saved Go quality trial into repeatable checks, fix actionable defects and keep current application contracts.
 
@@ -40,7 +40,7 @@
 ### Task 4: Verify and finish
 
 - [x] Run full `toolchain/check`, release web and existing browser scenarios against the changed server.
-- [x] Review the full diff inline, update nearest DOX contracts, evidence and handoff. Preserve `go-quality` for review; do not merge or deploy.
+- [x] Review the full diff inline, update nearest DOX contracts, evidence and handoff. The owner authorized merging into `main`, deployment, a new APK and old-branch removal after review.
 
 ## Execution ledger
 
@@ -50,4 +50,6 @@
 - Tasks 1–3 complete: archived trial reviewed, fresh baseline race tests passed, row/Firebase regressions failed before fixes, zero lint findings after fixes, updated modules verified and no reachable scanner findings. Checker regressions and isolated real positive controls passed.
 - Review choice: self-review inline under the repository no-subagent preference. Test complexity excludes assertion counts; the production limit remains 20. Private reports and fixture data stay ignored.
 
-- Task 4 complete: final `toolchain/check` exited 0 (334 Flutter tests, Go race/vet, quality, format, architecture, DOX and tool regressions); release web and all six browser scenarios exited 0. Inline review found no remaining critical/important issues. DOX and handoff updated; `go-quality` stays unmerged and unpublished.
+- Task 4 complete: final `toolchain/check` exited 0 (334 Flutter tests, Go race/vet, quality, format, architecture, DOX and tool regressions); release web and all six browser scenarios exited 0. Inline review found no remaining critical/important issues. DOX and handoff updated; The initial review handoff preserved `go-quality`; the owner then authorized the 0.16.1 release.
+
+- Release complete: owner-authorized merge and push to `main` at `fd27ac2`, fresh merged checks passed, signed 0.16.1 APK delivered as Telegram message 2249, Coolify deployment `ku0fgbut8xqf5nnd1nkto0su` finished and read back running:healthy. Both merged quality branches deleted; origin retains only main.

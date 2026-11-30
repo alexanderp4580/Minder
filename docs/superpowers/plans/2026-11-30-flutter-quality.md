@@ -29,4 +29,4 @@
 
 ## Acceptance
 
-`toolchain/check` passes with the new quality command included. Selected Dart/DCL/Riverpod findings are fixed or have narrow justified exceptions. Reviewed complexity hotspots meet the configured threshold without changing outputs. Seeded violations make the appropriate gate fail. Release web and browser behavior checks pass. No deployment or APK is required for this tooling slice; preserve the feature branch for review.
+`toolchain/check` passes with the new quality command included. Selected Dart/DCL/Riverpod findings are fixed or have narrow justified exceptions. Reviewed complexity hotspots meet the configured threshold without changing outputs. Seeded violations make the appropriate gate fail. Release web and browser behavior checks pass. The owner authorized merging and deploying this slice with the Go quality work in 0.16.1, sending the new APK and removing the old branches.
