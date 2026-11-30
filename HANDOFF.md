@@ -1,6 +1,6 @@
 # Handoff
 
-State on 2026-11-30. Production runs `501667a` from `main` (calendar fixes; app 0.15.1+44): Coolify deployment `tuzsvxomhc48dzrum977pqeg`, finished, running:healthy, schema 6, no migration, no warnings or errors at startup. Rollback pin: `da986cc`. `main` holds all merged work. The unfinished board clean-up from 2026-11-16 (tickets BRD-01 to BRD-18) is not in `main`; a copy is in `.local/archive/board-cleanup-2026-11-16`.
+State on 2026-11-30. Production runs `22f928f` from `main` (calendar pager; app 0.15.2+45): Coolify deployment `yle5qu3idgtge0bzllyyymjx`, finished, running:healthy, schema 6, no migration, no warnings or errors at startup. Rollback pin: `501667a`. `main` holds all merged work. The unfinished board clean-up from 2026-11-16 (tickets BRD-01 to BRD-18) is not in `main`; a copy is in `.local/archive/board-cleanup-2026-11-16`.
 
 ## Calendar fixes (0.15.1+44 and 0.15.2+45)
 
@@ -14,7 +14,7 @@ Owner feedback on 0.15.0, 2026-11-30. The board release (BRD-01 to BRD-18, scope
 - [x] No ellipsis on titles: they wrap or clip. The 600-character notes cap still marks a cut with an ellipsis.
 - [x] Back from a day opened in the week returns to the week, scrolled where it was (0.15.2). The first view change after opening the page now also opens the grid afresh: `_view` was initialised lazily and missed it.
 - [x] Week and day zoom in and out; only period steps slide.
-- [x] Periods are a real pager (0.15.2): the page follows the finger or mouse with the next period and its items beside it, snaps or springs back; arrows and Today slide it. The controller loads previous, current and next periods. Plan: [calendar pager](docs/superpowers/plans/2026-11-30-calendar-pager.md).
+- [x] Periods are a real pager (0.15.2): the page follows the finger or mouse with the next period and its items beside it, snaps or springs back; arrows and Today slide it. The controller loads previous, current and next periods. Plan: [calendar pager](docs/superpowers/plans/2026-11-30-calendar-pager.md). Deployed; APK `.local/artifacts/Minder-0.15.2-arm64.apk`: 19,620,858 bytes, SHA-256 `1170bcde5c8e28c1986a6aa865174393801fdaa76d01857a8ee4e20c28cf7424`, version code 2045, signer matches 0.15.1; sent to Telegram.
 - [x] Merged to `main` and deployed. APK `.local/artifacts/Minder-0.15.1-arm64.apk`: 19,620,858 bytes, SHA-256 `c8b1cae12e4d4233771ce8b98d440997f981544a9a735798c987bb65eb614e19`, version code 2044, signer matches 0.15.0; sent to Telegram.
 
 Evidence: [calendar week and day](docs/evidence/calendar-week-day.md#owner-fixes-0151-2026-11-30). Not verified on a phone.

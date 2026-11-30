@@ -54,6 +54,7 @@ Goldens `calendar.png`, `calendar-details.png`, `calendar-day.png` and `calendar
 
 `toolchain/check` exited 0 (304 Flutter tests). Release web built; `local-check`, `reminder-local-check`, `calendar-local-check`, `board-local-check`, `place-lookup-local-check` and `email-local-check` exited 0.
 Coolify deployment `tuzsvxomhc48dzrum977pqeg` of `501667a`: finished, running:healthy, schema 6, no migration. APK 0.15.1 (code 2044) sent to Telegram.
+0.15.2: `toolchain/check` exited 0 (313 Flutter tests); release web and the six browser scenarios exited 0; mid-drag screenshots on release web (mouse) showed November moving with December beside it and two week pages at the same hours. Coolify deployment `yle5qu3idgtge0bzllyyymjx` of `22f928f`: finished, running:healthy, schema 6, no migration. APK 0.15.2 (code 2045) sent to Telegram.
 
 ## Not verified
 
