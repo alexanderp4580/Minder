@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../application/calendar_controller.dart';
+import '../domain/calendar_layout.dart';
 import '../domain/capture_repository.dart';
 import '../domain/item.dart';
 import '../domain/link_launcher.dart';
@@ -53,9 +54,9 @@ class _CalendarItemCardState extends State<CalendarItemCard> {
         ? 'All day'
         : item.dueDate != null
         ? 'Due today'
-        : item.startAt != null
+        : isAllDay(item)
         ? clock(at)
-        : 'Due ${clock(at)}';
+        : timeRange(item);
     // Departs and Arrives suit a trip across zones; an appointment starts and ends.
     final trip =
         item.startTimezone.isNotEmpty &&
@@ -69,8 +70,7 @@ class _CalendarItemCardState extends State<CalendarItemCard> {
         'Arrives ${item.endLocal.replaceFirst('T', ' ')} ${item.endTimezone}',
       if (item.endDate != null)
         '${item.dateEnd == DateEnd.checkout ? 'Checkout' : 'Ends'} ${isoDate(item.endDate!)}',
-      if (!expanded && item.durationMinutes > 0)
-        _duration(item.durationMinutes),
+      if (!expanded && item.lengthMinutes > 0) _duration(item.lengthMinutes),
       if (item.status == ItemStatus.inProgress) 'In progress',
       if (item.priority > 0) 'P${item.priority}',
       if (!expanded && item.location.isNotEmpty) item.location,

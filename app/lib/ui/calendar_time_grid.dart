@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -10,13 +11,24 @@ import 'item_colours.dart';
 import 'tokens.dart';
 
 const _dayMinutes = 24 * 60;
+const _hourLabel = TextStyle(fontSize: 12, height: 1.5, color: Tokens.muted);
 
-/// What a block says about its time: `09:00–09:30`, `09:15`, or `Due 17:00`.
-String blockTime(Item item) {
-  final start = item.startAt;
-  if (start == null) return 'Due ${clock(item.dueAt!)}';
-  final end = item.endAt;
-  return end == null ? clock(start) : '${clock(start)}–${clock(end)}';
+/// The hour column: [CalendarTokens.hourColumn], or wider when enlarged text needs it
+/// to keep every label from `00:00` to `23:00` on one line.
+double hourColumnWidth(BuildContext context) {
+  final style = DefaultTextStyle.of(context).style.merge(_hourLabel);
+  final scaler = MediaQuery.textScalerOf(context);
+  var widest = 0.0;
+  for (var h = 0; h < 24; h++) {
+    final painter = TextPainter(
+      text: TextSpan(text: clock(DateTime(2000, 1, 1, h)), style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    widest = math.max(widest, painter.width);
+    painter.dispose();
+  }
+  return math.max(CalendarTokens.hourColumn, (widest + 4).ceilToDouble());
 }
 
 /// The day and week time axis: one column per day, 1 px per minute, scrolling vertically.
@@ -85,7 +97,7 @@ class _CalendarTimeGridState extends State<CalendarTimeGrid> {
       controller: _scroll,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          const left = CalendarTokens.hourColumn;
+          final left = hourColumnWidth(context);
           final column = (constraints.maxWidth - left) / widget.days.length;
           final now = widget.clock();
           return SizedBox(
@@ -94,7 +106,8 @@ class _CalendarTimeGridState extends State<CalendarTimeGrid> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                for (var h = 0; h <= 24; h++) _hourLine(h, top + h * hour),
+                for (var h = 0; h <= 24; h++)
+                  _hourLine(h, top + h * hour, left),
                 for (var d = 0; d < widget.days.length; d++) ...[
                   if (widget.days.length > 1)
                     Positioned(
@@ -125,28 +138,29 @@ class _CalendarTimeGridState extends State<CalendarTimeGrid> {
     );
   }
 
-  Widget _hourLine(int h, double y) => Positioned(
+  /// The rule at hour [h] with its label, both centred on [y].
+  Widget _hourLine(int h, double y, double labelWidth) => Positioned(
     left: 0,
     right: 0,
-    top: y - 9,
-    height: 18,
-    child: Row(
-      children: [
-        SizedBox(
-          width: CalendarTokens.hourColumn,
-          child: h < 24
-              ? Text(
-                  clock(DateTime(2000, 1, 1, h)),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: Tokens.muted,
-                  ),
-                )
-              : null,
-        ),
-        const Expanded(child: Divider(height: 1, color: Tokens.line)),
-      ],
+    top: y,
+    child: FractionalTranslation(
+      translation: const Offset(0, -.5),
+      child: Row(
+        children: [
+          SizedBox(
+            width: labelWidth,
+            child: h < 24
+                ? Text(
+                    clock(DateTime(2000, 1, 1, h)),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: _hourLabel,
+                  )
+                : null,
+          ),
+          const Expanded(child: Divider(height: 1, color: Tokens.line)),
+        ],
+      ),
     ),
   );
 
@@ -161,34 +175,41 @@ class _CalendarTimeGridState extends State<CalendarTimeGrid> {
     );
     final title = Text(
       item.title,
-      maxLines: detailed ? null : 1,
-      softWrap: detailed,
-      overflow: detailed ? TextOverflow.clip : TextOverflow.ellipsis,
+      softWrap: true,
+      overflow: TextOverflow.clip,
       style: style.copyWith(fontWeight: FontWeight.w600),
     );
-    // Lines that do not fit the block are clipped; a short block shows its title only.
-    final lines = detailed
-        ? SingleChildScrollView(
-            physics: const NeverScrollableScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                title,
-                Text(
-                  blockTime(item),
-                  style: style.copyWith(color: Tokens.muted),
-                ),
-                if (item.location.isNotEmpty)
+    // The block shows as many whole lines as fit, so a short block shows its title only.
+    final height = (b.drawnEnd - b.start).toDouble();
+    final line = MediaQuery.textScalerOf(context).scale(12) * 1.4;
+    final shown = math.max(1, ((height - 8) / line).floor()) * line;
+    final lines = SizedBox(
+      key: ValueKey('lines-${item.id}'),
+      height: math.min(shown, math.max(0.0, height - 8)),
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: detailed
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  title,
                   Text(
-                    item.location,
+                    timeRange(item),
                     style: style.copyWith(color: Tokens.muted),
                   ),
-              ],
-            ),
-          )
-        : title;
+                  if (item.location.isNotEmpty)
+                    Text(
+                      item.location,
+                      style: style.copyWith(color: Tokens.muted),
+                    ),
+                ],
+              )
+            : title,
+      ),
+    );
     final face = Container(
       key: ValueKey('block-${item.id}'),
+      alignment: Alignment.topLeft,
       padding: EdgeInsets.fromLTRB(detailed ? 4 : 3, 4, detailed ? 4 : 2, 4),
       decoration: BoxDecoration(
         color: Color.alphaBlend(
@@ -206,11 +227,11 @@ class _CalendarTimeGridState extends State<CalendarTimeGrid> {
       left: dayLeft + b.column * width + 1,
       width: width - 2,
       top: CalendarTokens.gridTop + b.start,
-      height: (b.drawnEnd - b.start).toDouble(),
+      height: height,
       child: detailed
           ? Semantics(
               button: true,
-              label: '${blockTime(item)}, ${item.title}',
+              label: '${timeRange(item)}, ${item.title}',
               excludeSemantics: true,
               child: GestureDetector(
                 onTap: () => widget.onItem!(item),

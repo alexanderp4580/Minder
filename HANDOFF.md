@@ -2,6 +2,22 @@
 
 State on 2026-11-30. Production runs `da986cc` from `main` (calendar Day and Week views and typed value sets; app 0.15.0+43): Coolify deployment `quf9pkwyswk88wvmusx59wj0`, finished, running:healthy, schema 6, no migration, no warnings or errors at startup. Rollback pin: `6221d54`. `main` holds all merged work. The unfinished board clean-up from 2026-11-16 (tickets BRD-01 to BRD-18) is not in `main`; a copy is in `.local/archive/board-cleanup-2026-11-16`.
 
+## Calendar fixes (0.15.1+44)
+
+Owner feedback on 0.15.0, 2026-11-30. The board release (BRD-01 to BRD-18, scope approved) comes next.
+
+- [x] Month swipe: periods align at the top, so a month with fewer bar lanes no longer drops and jumps.
+- [x] Blocks are as tall as their time, at least one 25 px line; text shows in whole lines only.
+- [x] Back-to-back items stack in one column; only real overlaps share the width.
+- [x] A duration draws and reads like an end time (`Item.timedEnd`, `Item.lengthMinutes`): block, agenda card `09:00–09:30`, Ends and Duration rows.
+- [x] Hour labels stay on one line: the column widens for enlarged text.
+- [x] No ellipsis on titles: they wrap or clip. The 600-character notes cap still marks a cut with an ellipsis.
+- [x] Back from a day opened in the week returns to the week.
+- [x] Week and day zoom in and out; only period steps slide.
+- [ ] Merge, deploy and APK.
+
+Evidence: [calendar week and day](docs/evidence/calendar-week-day.md#owner-fixes-0151-2026-11-30). Not verified on a phone.
+
 ## Calendar Day and Week views (0.15.0+43)
 
 The calendar has a Day, Week and Month switch with Today beside it. Week columns open their day; a day block opens its item card in a sheet. Swipes move between days, weeks and months. Closed value sets are typed enums on the server and in the app; wire spelling is unchanged. Spec, plan and evidence: [design](docs/superpowers/specs/2026-11-29-calendar-week-day-design.md), [plan](docs/superpowers/plans/2026-11-29-calendar-week-day.md), [evidence](docs/evidence/calendar-week-day.md). No schema change.

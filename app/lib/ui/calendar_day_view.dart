@@ -119,8 +119,6 @@ class _AllDayBars extends StatelessWidget {
                   ),
                   child: Text(
                     item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,

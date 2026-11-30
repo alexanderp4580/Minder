@@ -112,7 +112,7 @@ class CalendarItemDetails extends StatelessWidget {
     );
     final end = _when(
       item.endLocal,
-      item.endAt,
+      item.timedEnd,
       item.endDate,
       item.endTimezone,
     );
@@ -139,8 +139,8 @@ class CalendarItemDetails extends StatelessWidget {
           ),
         if (showTiming && (item.dueAt != null || item.dueDate != null))
           _row('Deadline', _when('', item.dueAt, item.dueDate, '')!),
-        if (item.durationMinutes > 0)
-          _row('Duration', Text(durationText(item.durationMinutes))),
+        if (item.lengthMinutes > 0)
+          _row('Duration', Text(durationText(item.lengthMinutes))),
         if (item.kind case final kind?) _row('Type', Text(kindLabel(kind))),
         if (item.location.isNotEmpty &&
             item.locationKind != LocationKind.address)

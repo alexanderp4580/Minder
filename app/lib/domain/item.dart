@@ -118,13 +118,29 @@ class Item {
 
   /// The time an item shows on the calendar: the start, else the deadline.
   DateTime? get placedAt => startAt ?? startDate ?? dueAt ?? dueDate;
+
+  /// Where a timed item ends: its end time, else its start plus its duration.
+  DateTime? get timedEnd =>
+      endAt ??
+      (startAt != null && durationMinutes > 0
+          ? startAt!.add(Duration(minutes: durationMinutes))
+          : null);
+
+  /// The item's length in minutes: from the start to [timedEnd], else the duration.
+  int get lengthMinutes {
+    final start = startAt, end = timedEnd;
+    return start != null && end != null
+        ? end.difference(start).inMinutes
+        : durationMinutes;
+  }
+
   bool occursOn(DateTime day) {
     final begin = startDate ?? startAt ?? dueDate ?? dueAt;
     if (begin == null) return false;
     final low = DateTime(day.year, day.month, day.day),
         high = DateTime(day.year, day.month, day.day + 1);
     final end = endDate == null
-        ? endAt
+        ? timedEnd
         : dateEnd == DateEnd.inclusive
         ? DateTime(endDate!.year, endDate!.month, endDate!.day + 1)
         : endDate;

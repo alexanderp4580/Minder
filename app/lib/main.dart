@@ -164,7 +164,7 @@ class _MinderAppState extends ConsumerState<MinderApp>
       );
     } else {
       final calendar = ref.read(calendarProvider);
-      unawaited(calendar.goToday());
+      unawaited(calendar.openPage());
       route = MaterialPageRoute<void>(
         builder: (screen) => CalendarScreen(
           controller: calendar,

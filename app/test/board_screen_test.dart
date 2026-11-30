@@ -135,6 +135,18 @@ void main() {
     expect(find.byKey(const ValueKey('stripe-a')), findsOneWidget);
   });
 
+  testWidgets('a card shows its whole title', (tester) async {
+    const long =
+        'Collect the renovation permit from the city office, then call the '
+        'builder about the start date and the scaffolding quote for the roof';
+    await pump(
+      tester,
+      seed: (repo) => repo.items.add(task('a', 'open', title: long)),
+    );
+    final title = tester.widget<Text>(find.text(long));
+    expect((title.maxLines, title.overflow), (null, null));
+  });
+
   testWidgets('each column offers its own forward action', (tester) async {
     await pump(tester, size: const Size(1100, 800));
     expect(

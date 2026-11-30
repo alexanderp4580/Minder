@@ -64,9 +64,53 @@ void main() {
     expect(isAllDay(timed('b', at(26, 8), at(27, 8))), isTrue);
   });
 
-  test('a short item draws 44 minutes and keeps its start', () {
+  test('a block is as tall as its time', () {
+    final [block] = layoutDay([timed('s', at(26, 9), at(26, 9, 30))], thursday);
+    expect((block.start, block.end, block.drawnEnd), (540, 570, 570));
+  });
+
+  test('a block shorter than one line of text draws one line', () {
     final [block] = layoutDay([timed('s', at(26, 9), at(26, 9, 15))], thursday);
-    expect((block.start, block.end, block.drawnEnd), (540, 555, 584));
+    expect((block.start, block.end, block.drawnEnd), (540, 555, 565));
+  });
+
+  test('a duration ends the block like an end time', () {
+    final call = Item(
+      id: 'call',
+      title: 'Call',
+      status: ItemStatus.open,
+      startAt: at(26, 9),
+      durationMinutes: 30,
+    );
+    final [byDuration] = layoutDay([call], thursday);
+    final [byEnd] = layoutDay([
+      timed('end', at(26, 9), at(26, 9, 30)),
+    ], thursday);
+    expect(
+      (byDuration.start, byDuration.end, byDuration.drawnEnd),
+      (byEnd.start, byEnd.end, byEnd.drawnEnd),
+    );
+    expect(call.timedEnd, at(26, 9, 30));
+    final day = Item(
+      id: 'day',
+      title: 'Day',
+      status: ItemStatus.open,
+      startAt: at(26, 8),
+      durationMinutes: 24 * 60,
+    );
+    expect(isAllDay(day), isTrue);
+  });
+
+  test('back-to-back items stack in one column', () {
+    final blocks = layoutDay([
+      timed('first', at(26, 9), at(26, 9, 30)),
+      timed('second', at(26, 9, 30), at(26, 10)),
+      timed('third', at(26, 10), at(26, 10, 30)),
+    ], thursday);
+    expect(
+      [for (final b in blocks) (b.column, b.columns)],
+      [(0, 1), (0, 1), (0, 1)],
+    );
   });
 
   test('overlapping drawn extents share columns', () {
@@ -97,7 +141,7 @@ void main() {
       dueAt: at(26, 17),
     );
     final [block] = layoutDay([rent], thursday);
-    expect((block.start, block.end, block.drawnEnd), (1020, 1020, 1064));
+    expect((block.start, block.end, block.drawnEnd), (1020, 1020, 1045));
   });
 
   test('all-day items and other days stay out of the day layout', () {

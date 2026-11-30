@@ -36,6 +36,22 @@ The owner asked to replace string comparisons such as `'in_progress'` with enums
 | Coolify deployment `quf9pkwyswk88wvmusx59wj0` of `da986cc` | Finished, running:healthy, schema 6, no migration |
 | APK 0.15.0 (code 2043) | Built, signer matches 0.13.3, sent to Telegram |
 
+## Owner fixes (0.15.1, 2026-11-30)
+
+| Fault | Reproduced by (red first) | Fix |
+|---|---|---|
+| Month swipe drops the shorter month, then it jumps | `a shorter month slides in level with the taller one`: entering top 276.2 px, old top 239 px | Switching periods align at the top |
+| Blocks taller than their time; back-to-back items side by side | `a block is as tall as its time`, `back-to-back items stack in one column` | Blocks draw their length, at least one 25 px line; columns follow real ends |
+| A duration drew and read unlike an end time | `a duration ends the block like an end time`, `a time range reads a duration like an end time`, `an agenda card reads a duration like an end time` | `Item.timedEnd` and `Item.lengthMinutes` feed the grid, the card and the details |
+| `10:00` wrapped in the week | Probe at 1.3x text: the label needs 40.1 px in a 36 px column and takes two lines; `enlarged text keeps hour labels on one line` | `hourColumnWidth` measures the labels |
+| Ellipsis cut titles | `no view cuts a title with an ellipsis` (4 found), `a card shows its whole title`, `blocks wrap their title` | Titles wrap or clip; block text shows whole lines only (`a short block shows whole lines only`) |
+| Back from a day opened in the week left the calendar | `Back from a day opened in the week returns to the week`, `opening the page again forgets the way back to the week` | `returnsToWeek` and a `PopScope` |
+| Week to day slid sideways | `a day opened from the week zooms in, Back zooms out` | `ViewZoom` |
+
+Goldens `calendar.png`, `calendar-details.png`, `calendar-day.png` and `calendar-week.png` were regenerated and opened: true block heights, `09:00–09:30` on the card, Ends and Duration rows for a duration item, clipped bar titles. Mockups were regenerated from `/tmp/mock/gen.py` (outside the repository) and re-rendered.
+
+`toolchain/check` exited 0 (304 Flutter tests). Release web built; `local-check`, `reminder-local-check`, `calendar-local-check`, `board-local-check`, `place-lookup-local-check` and `email-local-check` exited 0.
+
 ## Not verified
 
 - No Android emulator; phone rendering and swipe feel need the owner's phone.

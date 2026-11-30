@@ -18,6 +18,9 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
   final DateTime Function() _now;
   late DateTime month, selected;
   CalendarView view = CalendarView.month;
+
+  /// True while the day view shows a day opened from the week, so Back returns there.
+  bool returnsToWeek = false;
   bool loading = false;
   String? error;
   bool _disposed = false;
@@ -123,13 +126,21 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
   Future<void> previous() => _step(-1);
   Future<void> goToday() => _show(today);
 
+  /// Opening the page keeps the last view and selects today; Back then leaves the page.
+  Future<void> openPage() {
+    returnsToWeek = false;
+    return goToday();
+  }
+
   /// Switches the view and keeps the selected day.
   Future<void> setView(CalendarView to) {
     view = to;
+    returnsToWeek = false;
     return _show(selected);
   }
 
   Future<void> openDay(DateTime day) {
+    returnsToWeek = view == CalendarView.week;
     view = CalendarView.day;
     return _show(day);
   }

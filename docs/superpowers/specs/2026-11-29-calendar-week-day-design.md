@@ -49,9 +49,9 @@ Month keeps its current behaviour: the whole page scrolls as one column (grid, t
 
 ### Time grid (Day and Week)
 
-- 60 px per hour, so 1 px per minute; the day is 1,440 px high. A 36 px hour column on the left shows `00:00` to `23:00` in 12 px Muted text, centred on each hour line. Hour lines use Line, 1 px. Week columns are separated by 1 px Line rules.
-- 8 px of space above `00:00` keeps the first label whole; 44 px below `24:00` lets an item that starts after 23:16 keep its full 44 px block.
-- A timed item is a block from its start to its end (`start_at` to `end_at`). An item with a start and no end, or with only a deadline, gets a block from that time, labelled with its time (`Due 17:00` for a deadline). Every block is at least 44 px high (44 minutes); its top always matches the start.
+- 60 px per hour, so 1 px per minute; the day is 1,440 px high. A 36 px hour column on the left shows `00:00` to `23:00` in 12 px Muted text, centred on each hour line; enlarged text widens the column so each label stays on one line. Hour lines use Line, 1 px. Week columns are separated by 1 px Line rules.
+- 8 px of space above `00:00` keeps the first label whole; 44 px below `24:00` leaves room under the last hour line.
+- A timed item is a block from its start to its end (`start_at` to `end_at`). A duration without an end ends the block at the start plus the duration, so it draws like an item with an end. An item with a start and no end or duration, or with only a deadline, gets a block from that time, labelled with its time (`Due 17:00` for a deadline). A block is as tall as its time and at least one line of text (25 px, 25 minutes); its top always matches the start. Text shows in whole lines only: as many as the block holds.
 - A timed item that crosses midnight shows one block per day, clipped at 00:00 and 24:00. A timed item of 24 hours or more goes to the all-day area instead.
 - Overlap: blocks are grouped into clusters of items whose drawn extents overlap (start to start plus the drawn height). Each cluster is split into columns; an item takes the first column that is free at its start. Each block in a cluster is the column width divided by the number of columns in that cluster.
 - A block uses the month-bar style: the item colour at 28 % over Panel, a 2 px item-colour left edge, square corners, 4 px inner padding. Text is 12 px: the title in semibold Text, then (Day only, when it fits) the time range `09:00–09:30` and the location in Muted. A finished item has Muted text, as in the month bars.
@@ -62,13 +62,13 @@ Month keeps its current behaviour: the whole page scrolls as one column (grid, t
 
 - All-day area: each all-day item is a 44 px high full-width bar in the block style with its title in 14 px; bars stack with 8 px gaps, at most two in view. With no items at all the area shows `Nothing planned.` in Muted text above the empty grid.
 - Each block is a button. Tapping a block or an all-day bar opens the **item sheet**. Semantics label: `09:00–09:30, Dentist` (all-day: `All day, Trip`).
-- With many overlapping items a block can be narrower than 44 px. This needs more than seven items at the same time, so the view accepts it.
+- With many overlapping items a block can be narrower than 44 px. This needs more than seven items at the same time, so the view accepts it. A block shorter than 44 minutes is also a target under 44 px high: the owner chose true lengths over 44 px blocks.
 
 ### Week view
 
 - A day-header row above the grid: seven 44 px wide (at least) targets with the weekday (12 px Muted capitals) over the date (16 px). Today is underlined and bold, the selected day has the inset Signal frame, as in the month grid.
 - All-day area: the month-bar lanes (bars of 12 px text: about 21 px, 4 px apart, continuation edges when an item continues past Monday or Sunday) for the week's all-day items, at most three lanes in view. The lane code is shared with the month grid.
-- Blocks show the title only. Tapping a day header or anywhere in a day's column selects that day and opens the Day view. Blocks do not take taps of their own, because at about 46 px per column a cluster of two would give targets below 44 px. Each day column is one button with the semantics label `Monday 23 Nov, 2 items, Dentist, Workshop`.
+- Blocks show the title only, wrapped over as many whole lines as the block holds, with no ellipsis. Back-to-back items stack in one column. Tapping a day header or anywhere in a day's column selects that day and zooms into the Day view; Back from that day zooms back out to the week. Blocks do not take taps of their own, because at about 46 px per column a cluster of two would give targets below 44 px. Each day column is one button with the semantics label `Monday 23 Nov, 2 items, Dentist, Workshop`.
 - Width: seven 44 px columns plus the 36 px hour column need 344 px. The side gutters shrink first, as in the month view (24 px from 360 px wide). Below 344 px the columns shrink under 44 px; Android phones are at least 360 dp wide, so this only affects very narrow browser windows.
 
 ### Item sheet
@@ -86,7 +86,8 @@ A bottom sheet with the same card the month agenda shows (`CalendarItemCard`): t
 ### Swipe
 
 - A horizontal drag on the period content (the month grid with its weekday labels, or the week/day grid with its headers and all-day area) moves one period when it travels at least 64 px or ends faster than 300 px/s, and moves more horizontally than vertically. Left goes forward, right goes back. The month agenda below the grid does not take swipes, so a card stays easy to scroll and tap.
-- The new period slides in from the side it comes from over 200 ms (ease out) while the old one slides out. With reduced motion (`MediaQuery.disableAnimations`) the change is instant.
+- The new period slides in from the side it comes from over 200 ms (ease out) while the old one slides out. Both stay aligned at the top, so a month with fewer bar lanes does not drop and jump. With reduced motion (`MediaQuery.disableAnimations`) the change is instant.
+- Week and Day change by zooming over 200 ms, centred on the selected day's column: the day grows in from 85 % and the week grows away to 115 % while both fade; going back reverses it. Only period steps slide.
 - Vertical scrolling wins when the finger first moves vertically; the drag recognisers compete in the gesture arena by axis.
 
 ## Brand and app checks

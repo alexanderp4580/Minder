@@ -13,6 +13,14 @@ String isoDate(DateTime t) => '${t.year}-${_two(t.month)}-${_two(t.day)}';
 /// 24-hour time, as in the mockups: 07:30.
 String clock(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
 
+/// A timed item's time: `09:00–09:30`, `09:15`, or `Due 17:00`.
+String timeRange(Item item) {
+  final start = item.startAt;
+  if (start == null) return 'Due ${clock(item.dueAt!)}';
+  final end = item.timedEnd;
+  return end == null ? clock(start) : '${clock(start)}–${clock(end)}';
+}
+
 /// A date and time as the mockups show them: Fri 13 Nov 09:00.
 String dateTime(DateTime t) =>
     '${shortDay(t)} ${t.day} ${shortMonth(t.month)} ${clock(t)}';

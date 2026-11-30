@@ -12,6 +12,7 @@ import 'bottom_nav.dart';
 import 'calendar_day_view.dart';
 import 'calendar_item_sheet.dart';
 import 'calendar_month_view.dart';
+import 'calendar_time_grid.dart';
 import 'calendar_view_bar.dart';
 import 'calendar_week_view.dart';
 import 'format.dart';
@@ -19,6 +20,7 @@ import 'orbital_background.dart';
 import 'period_swipe.dart';
 import 'screen_header.dart';
 import 'tokens.dart';
+import 'view_zoom.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({
@@ -97,7 +99,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope(
+    canPop: !c.returnsToWeek,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) c.setView(CalendarView.week);
+    },
+    child: _scaffold(context),
+  );
+
+  Widget _scaffold(BuildContext context) => Scaffold(
     bottomNavigationBar: BottomNav(
       current: NavDestination.calendar,
       onSelect: widget.onSelect ?? (_) => Navigator.of(context).maybePop(),
@@ -113,7 +123,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             );
             // Gutters shrink first so seven day columns keep 44 px targets.
             final columns = c.view == CalendarView.week
-                ? CalendarTokens.hourColumn + 7 * Tokens.minTarget
+                ? hourColumnWidth(context) + 7 * Tokens.minTarget
                 : 7 * Tokens.minTarget;
             final gutter = math.min(
               CalendarTokens.gutter,
@@ -206,30 +216,42 @@ class _CalendarScreenState extends State<CalendarScreen> {
         child: Center(
           child: SizedBox(
             width: width,
-            child: PeriodSwipe(
-              period: c.periodDays.first,
-              onNext: c.next,
-              onPrevious: c.previous,
-              child: c.view == CalendarView.day
-                  ? CalendarDayView(
-                      controller: c,
-                      gutter: gutter,
-                      gridKey: _gridKey,
-                      initialOffset: _gridOffset,
-                      onScroll: (offset) => _gridOffset = offset,
-                      onItem: _openItem,
-                    )
-                  : CalendarWeekView(
-                      controller: c,
-                      gutter: gutter,
-                      gridKey: _gridKey,
-                      initialOffset: _gridOffset,
-                      onScroll: (offset) => _gridOffset = offset,
-                    ),
+            child: ViewZoom(
+              view: c.view,
+              focus: _dayFocus(width, gutter),
+              child: PeriodSwipe(
+                period: c.periodDays.first,
+                onNext: c.next,
+                onPrevious: c.previous,
+                child: c.view == CalendarView.day
+                    ? CalendarDayView(
+                        controller: c,
+                        gutter: gutter,
+                        gridKey: _gridKey,
+                        initialOffset: _gridOffset,
+                        onScroll: (offset) => _gridOffset = offset,
+                        onItem: _openItem,
+                      )
+                    : CalendarWeekView(
+                        controller: c,
+                        gutter: gutter,
+                        gridKey: _gridKey,
+                        initialOffset: _gridOffset,
+                        onScroll: (offset) => _gridOffset = offset,
+                      ),
+              ),
             ),
           ),
         ),
       ),
     ],
   );
+
+  /// The centre of the selected day's week column, where the week and day zoom.
+  Alignment _dayFocus(double width, double gutter) {
+    final hours = hourColumnWidth(context);
+    final column = (width - 2 * gutter - hours) / 7;
+    final x = gutter + hours + (c.selected.weekday - .5) * column;
+    return Alignment(x / width * 2 - 1, 0);
+  }
 }

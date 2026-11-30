@@ -75,7 +75,7 @@ class _DayHeaders extends StatelessWidget {
     );
     return Row(
       children: [
-        const SizedBox(width: CalendarTokens.hourColumn),
+        SizedBox(width: hourColumnWidth(context)),
         for (final (i, day) in c.periodDays.indexed)
           Expanded(
             child: Semantics(
@@ -156,7 +156,7 @@ class _AllDayLanes extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: 3 * lane - 4),
       child: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.only(left: CalendarTokens.hourColumn),
+          padding: EdgeInsets.only(left: hourColumnWidth(context)),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final column = constraints.maxWidth / 7;

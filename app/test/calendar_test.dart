@@ -249,7 +249,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('day-2026-11-13')));
     await tester.pumpAndSettle();
     expect(find.text('Dentist'), findsNWidgets(2));
-    expect(find.text('09:00'), findsOneWidget);
+    expect(find.text('09:00–09:30'), findsOneWidget);
     expect(find.text('30 min'), findsOneWidget);
     expect(find.text('P2'), findsOneWidget);
     expect(find.text('Damrak 1'), findsOneWidget);

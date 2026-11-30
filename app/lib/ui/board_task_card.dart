@@ -72,8 +72,6 @@ class BoardTaskCard extends StatelessWidget {
                             width: double.infinity,
                             child: Text(
                               item.title,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,

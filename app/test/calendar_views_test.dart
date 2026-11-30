@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minder/application/calendar_controller.dart';
 import 'package:minder/data/wire.dart';
 import 'package:minder/domain/calendar_period.dart';
 import 'package:minder/domain/item.dart';
+import 'package:minder/ui/calendar_day_view.dart';
+import 'package:minder/ui/calendar_month_view.dart';
 import 'package:minder/ui/calendar_screen.dart';
+import 'package:minder/ui/format.dart';
 import 'package:minder/ui/calendar_view_bar.dart';
+import 'package:minder/ui/calendar_week_view.dart';
 import 'package:minder/ui/tokens.dart';
 
 import 'calendar_fakes.dart';
@@ -91,6 +96,59 @@ void main() {
   });
   setUpAll(loadCalendarFonts);
 
+  test('a time range reads a duration like an end time', () {
+    final byDuration = itemFromJson({
+      'id': 'd',
+      'title': 'Call',
+      'status': 'open',
+      'start_at': utc(2026, 11, 26, 9),
+      'duration_minutes': 30,
+    });
+    final byEnd = timed(
+      'e',
+      'Call',
+      utc(2026, 11, 26, 9),
+      utc(2026, 11, 26, 9, 30),
+    );
+    expect(timeRange(byDuration), timeRange(byEnd));
+  });
+
+  testWidgets('an agenda card reads a duration like an end time', (
+    tester,
+  ) async {
+    final repo = FakeItems()
+      ..items = [
+        itemFromJson({
+          'id': 'd',
+          'title': 'Call',
+          'status': 'open',
+          'start_at': utc(2026, 11, 26, 9),
+          'duration_minutes': 30,
+        }),
+        timed('e', 'Call', utc(2026, 11, 26, 9), utc(2026, 11, 26, 9, 30)),
+      ];
+    await showCalendar(tester, repo);
+    List<String> texts(String id) => [
+      for (final e
+          in find
+              .descendant(
+                of: find.byKey(ValueKey('card-$id')),
+                matching: find.byType(Text),
+              )
+              .evaluate())
+        (e.widget as Text).data ?? '',
+    ];
+    expect(texts('d'), texts('e'));
+    expect(texts('d'), containsAll(['09:00–09:30', '30 min']));
+    for (final id in ['d', 'e']) {
+      await tester.ensureVisible(find.byKey(ValueKey('card-$id')));
+      await tester.tap(find.byKey(ValueKey('card-$id')));
+      await tester.pumpAndSettle();
+    }
+    expect(texts('d'), texts('e'));
+    expect(texts('d'), containsAll(['Ends', 'Duration']));
+  });
+
   test('period titles name the month, the week and the day', () {
     expect(periodTitle(CalendarView.month, DateTime(2026, 11, 26)), (
       title: 'November',
@@ -173,6 +231,17 @@ void main() {
   });
 
   group('Controller views', () {
+    test('opening the page again forgets the way back to the week', () async {
+      final c = thursday(FakeItems());
+      await c.setView(CalendarView.week);
+      await c.openDay(DateTime(2026, 11, 27));
+      await c.openPage();
+      expect(
+        (c.view, c.selected, c.returnsToWeek),
+        (CalendarView.day, DateTime(2026, 11, 26), false),
+      );
+    });
+
     test('week view loads Monday to Monday and steps seven days', () async {
       final repo = FakeItems();
       final c = thursday(repo);
@@ -306,9 +375,27 @@ void main() {
         view: CalendarView.day,
       );
       expect(block(tester, 'dentist').top - canvas(tester).top, 8 + 540);
-      expect(block(tester, 'dentist').height, 44);
+      expect(block(tester, 'dentist').height, 30);
       expect(block(tester, 'review').top - canvas(tester).top, 8 + 600);
       expect(block(tester, 'review').height, 90);
+    });
+
+    testWidgets('a short block shows whole lines only', (tester) async {
+      await showCalendar(
+        tester,
+        FakeItems()
+          ..items = [
+            timed(
+              'dentist',
+              'Dentist',
+              utc(2026, 11, 26, 9),
+              utc(2026, 11, 26, 9, 30),
+            ),
+          ],
+        view: CalendarView.day,
+      );
+      final lines = tester.getRect(find.byKey(const ValueKey('lines-dentist')));
+      expect(lines.height, closeTo(12 * 1.4, .01));
     });
 
     testWidgets('overlapping blocks sit side by side', (tester) async {
@@ -555,7 +642,7 @@ void main() {
       expect(today.style!.decoration, TextDecoration.underline);
     });
 
-    testWidgets('blocks show one line and a tap opens their day', (
+    testWidgets('blocks wrap their title and a tap opens their day', (
       tester,
     ) async {
       final c = await showCalendar(
@@ -563,8 +650,8 @@ void main() {
         FakeItems()..items = week(),
         view: CalendarView.week,
       );
-      expect(find.text('Dentist'), findsOneWidget);
-      expect(tester.widget<Text>(find.text('Dentist')).maxLines, 1);
+      final title = tester.widget<Text>(find.text('Dentist'));
+      expect((title.maxLines, title.softWrap), (null, true));
       await tester.tap(find.byKey(const ValueKey('block-dentist')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('item-sheet')), findsNothing);
@@ -597,6 +684,39 @@ void main() {
       await tester.tap(find.text('27'));
       await tester.pumpAndSettle();
       expect((c.view, c.selected), (CalendarView.day, DateTime(2026, 11, 27)));
+    });
+
+    testWidgets('Back from a day opened in the week returns to the week', (
+      tester,
+    ) async {
+      final c = await showCalendar(
+        tester,
+        FakeItems(),
+        view: CalendarView.week,
+      );
+      await tester.tap(find.text('27'));
+      await tester.pumpAndSettle();
+      await c.next();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect((c.view, c.selected), (CalendarView.week, DateTime(2026, 11, 28)));
+      expect(find.byType(CalendarScreen), findsOneWidget);
+      expect(c.returnsToWeek, isFalse);
+    });
+
+    testWidgets('Back from a day chosen in the view row leaves the calendar', (
+      tester,
+    ) async {
+      final c = await showCalendar(
+        tester,
+        FakeItems(),
+        view: CalendarView.week,
+      );
+      await tester.tap(find.text('27'));
+      await tester.pumpAndSettle();
+      await c.setView(CalendarView.day);
+      expect(c.returnsToWeek, isFalse);
     });
 
     testWidgets('all-day bars continue past the start of the week', (
@@ -647,6 +767,44 @@ void main() {
         matchesGoldenFile('goldens/calendar-week.png'),
       );
     });
+  });
+
+  testWidgets('no view cuts a title with an ellipsis', (tester) async {
+    const long = 'Collect the renovation permit from the city office';
+    final repo = FakeItems()
+      ..items = [
+        timed('t', long, utc(2026, 11, 26, 9), utc(2026, 11, 26, 11)),
+        allDay('a', long, '2026-11-26'),
+      ];
+    final c = await showCalendar(tester, repo, size: const Size(360, 892));
+    final ellipsis = find.byWidgetPredicate(
+      (w) => w is Text && w.overflow == TextOverflow.ellipsis,
+    );
+    for (final view in CalendarView.values) {
+      await c.setView(view);
+      await tester.pumpAndSettle();
+      expect(ellipsis, findsNothing, reason: view.name);
+    }
+  });
+
+  testWidgets('enlarged text keeps hour labels on one line', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await showCalendar(tester, FakeItems(), view: CalendarView.week);
+    final label = tester.renderObject<RenderParagraph>(find.text('10:00'));
+    final oneLine = label.getMinIntrinsicHeight(double.infinity);
+    expect(label.textSize.height, oneLine);
+    expect(
+      label.getMaxIntrinsicWidth(double.infinity),
+      lessThanOrEqualTo(label.size.width),
+    );
+    final column = tester.getRect(
+      find.byKey(const ValueKey('week-day-2026-11-23')),
+    );
+    expect(
+      column.left,
+      closeTo(tester.getRect(find.text('MON')).center.dx - column.width / 2, 1),
+    );
   });
 
   group('Swipe', () {
@@ -727,6 +885,83 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.selected, DateTime(2026, 11, 27));
       expect(gridOffset(tester), before);
+    });
+
+    testWidgets('a shorter month slides in level with the taller one', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      final repo = FakeItems()
+        ..items = [
+          for (final id in ['a', 'b', 'c'])
+            allDay(id, 'Trip $id', '2026-11-03'),
+        ];
+      await showCalendar(tester, repo, settle: false);
+      await tester.drag(
+        find.byKey(const ValueKey('day-2026-11-12')),
+        const Offset(-200, 0),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final grids = find.byType(CalendarMonthGrid);
+      expect(grids, findsNWidgets(2));
+      final [old, entering] = [
+        for (final e in grids.evaluate())
+          tester.getRect(find.byWidget(e.widget)),
+      ];
+      expect(entering.height, lessThan(old.height));
+      expect(entering.top, old.top);
+    });
+
+    testWidgets('a day opened from the week zooms in, Back zooms out', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      await showCalendar(
+        tester,
+        FakeItems(),
+        view: CalendarView.week,
+        settle: false,
+      );
+      double scaleOf(Type view) => tester
+          .widget<ScaleTransition>(
+            find
+                .ancestor(
+                  of: find.byType(view),
+                  matching: find.byType(ScaleTransition),
+                )
+                .first,
+          )
+          .scale
+          .value;
+      Offset slideOf(Type view) => tester
+          .widget<SlideTransition>(
+            find
+                .ancestor(
+                  of: find.byType(view),
+                  matching: find.byType(SlideTransition),
+                )
+                .first,
+          )
+          .position
+          .value;
+
+      await tester.tap(find.text('27'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(scaleOf(CalendarDayView), inExclusiveRange(.85, 1));
+      expect(scaleOf(CalendarWeekView), inExclusiveRange(1, 1.15));
+      expect(slideOf(CalendarDayView), Offset.zero);
+      await tester.pump(const Duration(seconds: 1));
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(scaleOf(CalendarWeekView), inExclusiveRange(1, 1.15));
+      expect(scaleOf(CalendarDayView), inExclusiveRange(.85, 1));
+      expect(slideOf(CalendarWeekView), Offset.zero);
     });
 
     testWidgets('the new month slides in over 200 ms', (tester) async {

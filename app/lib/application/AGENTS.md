@@ -10,7 +10,7 @@ ChatController, CalendarController, BoardController, NotificationController and 
 
 Use domain repository/device interfaces directly. Keep transport maps and routes out.
 Flutter foundation supplies ChangeNotifier; UI widgets and data implementations do not belong here.
-Calendar requests ignore superseded results. Notification state reflects registration and permission.
+Calendar requests ignore superseded results. `CalendarController.returnsToWeek` is true while a day opened from the week shows; a view change and `openPage` (opening the page) clear it. Notification state reflects registration and permission.
 Disposed notification controllers stop work after pending native results and leave unhandled actions for retry.
 Controllers cancel their own work; they do not close injected shared repositories.
 

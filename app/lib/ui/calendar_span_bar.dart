@@ -36,7 +36,8 @@ class CalendarSpanBar extends StatelessWidget {
             child: Text(
               item.title,
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              softWrap: false,
+              overflow: TextOverflow.clip,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,

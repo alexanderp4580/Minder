@@ -116,7 +116,8 @@ class _Segment extends StatelessWidget {
               child: Text(
                 label,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+                overflow: TextOverflow.clip,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,

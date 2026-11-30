@@ -269,7 +269,7 @@ html,body{margin:0;background:#000}
 .calendar-layout .cal-weekrow{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .calendar-layout .cal-weekrow + .cal-weekrow{margin-top:8px}
 .calendar-layout .cal-weekrow .cal-day{align-items:flex-start;padding-top:6px}
-.calendar-layout .cal-bar{position:absolute;height:20px;padding:0 4px;border-left:2px solid var(--c);background:color-mix(in srgb,var(--c) 28%,var(--panel));color:var(--text);font-size:12px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calendar-layout .cal-bar{position:absolute;height:20px;padding:0 4px;border-left:2px solid var(--c);background:color-mix(in srgb,var(--c) 28%,var(--panel));color:var(--text);font-size:12px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden}
 .calendar-layout .cal-bar.cont-left{clip-path:polygon(4px 0,100% 0,100% 100%,4px 100%,0 50%);padding-left:6px}
 .calendar-layout .cal-bar.cont-right{clip-path:polygon(0 0,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,0 100%)}
 .calendar-layout .cal-weekhead{display:grid;grid-template-columns:36px repeat(7,minmax(0,1fr));margin-top:24px;flex:none}
@@ -286,6 +286,7 @@ html,body{margin:0;background:#000}
 .calendar-layout .cal-hour span{position:absolute;left:-36px;top:-10px;font-size:12px;line-height:18px;color:var(--muted)}
 .calendar-layout .cal-col{position:absolute;top:8px;height:1440px;border-left:1px solid var(--line)}
 .calendar-layout .cal-block{position:absolute;display:flex;flex-direction:column;padding:4px;border-left:2px solid var(--c);background:color-mix(in srgb,var(--c) 28%,var(--panel));overflow:hidden;font-size:12px;line-height:1.4;z-index:1}
+.calendar-layout .cal-lines{display:flex;flex-direction:column;overflow:hidden}
 .calendar-layout .cal-block b{font-weight:600;overflow-wrap:anywhere}
 .calendar-layout .cal-block small{font-size:12px;color:var(--muted)}
 .calendar-layout .cal-now{position:absolute;height:1px;background:var(--text);z-index:2}
@@ -295,4 +296,4 @@ html,body{margin:0;background:#000}
 .calendar-layout .cal-sheet .cal-event{margin-top:0}
 .calendar-layout .cal-event[class*=" c-"]{border-left:3px solid var(--c)}
 .calendar-layout .cal-swatch{display:inline-block;width:10px;height:10px;margin-right:8px;background:var(--c)}
-.calendar-layout .cal-block.week{padding:4px 2px 4px 3px}.calendar-layout .cal-block.week b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calendar-layout .cal-block.week{padding:4px 2px 4px 3px}

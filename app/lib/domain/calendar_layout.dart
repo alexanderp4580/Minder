@@ -2,14 +2,15 @@ import 'dart:math' as math;
 
 import 'item.dart';
 
-/// The shortest block the time grid draws, in minutes (44 px at 1 px a minute).
-const minBlockMinutes = 44;
+/// The shortest block, in minutes: one 12 px line of text and its padding at 1 px a
+/// minute. Longer items draw exactly their length.
+const minBlockMinutes = 25;
 const _dayMinutes = 24 * 60;
 
 /// Date-only items and timed items of 24 hours or more have no place on a time axis.
 bool isAllDay(Item item) {
   if (item.startDate != null || item.dueDate != null) return true;
-  final begin = item.startAt ?? item.dueAt, end = item.endAt;
+  final begin = item.startAt ?? item.dueAt, end = item.timedEnd;
   return begin != null &&
       end != null &&
       end.difference(begin) >= const Duration(hours: 24);
@@ -30,7 +31,8 @@ class TimedBlock {
   /// [end] equals [start] for an item with only a start or a deadline.
   final int start, end;
 
-  /// Where the drawn block ends: at least [minBlockMinutes] after [start].
+  /// Where the drawn block ends: [end], or [minBlockMinutes] after [start] when the
+  /// item is shorter.
   final int drawnEnd;
 
   /// The block's column and the number of columns in its overlap cluster.
@@ -53,7 +55,7 @@ List<TimedBlock> layoutDay(List<Item> items, DateTime day) {
   for (final item in items) {
     if (isAllDay(item) || !item.occursOn(day)) continue;
     final start = _minuteOf((item.startAt ?? item.dueAt)!, day);
-    final end = item.endAt == null ? start : _minuteOf(item.endAt!, day);
+    final end = item.timedEnd == null ? start : _minuteOf(item.timedEnd!, day);
     segments.add((
       item: item,
       start: start,

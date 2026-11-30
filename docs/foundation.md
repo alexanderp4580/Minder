@@ -87,7 +87,7 @@ The calendar follows the Layout section of the brand guide.
 - Grow day rows and selection frames when enlarged text needs more height. Keep the date and markers visible.
 - Leave 32 px between the grid and agenda, and 16 px between the agenda heading and cards.
 - Agenda cards use 20 px padding, an 18 px title and a Line outline. Leave 16 px between cards.
-- Week and day time grids use 60 px per hour, a 36 px hour column with 12 px Muted labels and Line hour rules. Blocks are at least 44 px high, use the item colour at 28 % over Panel with a 2 px colour edge and 12 px text. The now line is 1 px Text with an 8 px square; it is not Signal.
+- Week and day time grids use 60 px per hour, a 36 px hour column with 12 px Muted labels (wider for enlarged text) and Line hour rules. Blocks are as tall as their time and at least 25 px (one line), show whole lines of text only, use the item colour at 28 % over Panel with a 2 px colour edge and 12 px text. The now line is 1 px Text with an 8 px square; it is not Signal.
 - Week: leave 24 px after the period bar before the day headers, 8 px before the all-day lanes and 8 px before the grid. Day: leave 16 px after the period bar before the 44 px all-day bars (8 px apart) and 8 px before the grid.
 
 ## Content controls and links

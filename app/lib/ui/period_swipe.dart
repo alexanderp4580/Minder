@@ -64,6 +64,12 @@ class _PeriodSwipeState extends State<PeriodSwipe> {
               : _slide,
           switchInCurve: Curves.easeOut,
           switchOutCurve: Curves.easeOut,
+          // Periods differ in height (a month grows a lane per overlapping bar), so
+          // both align at the top; centred, the shorter one would drop, then jump up.
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.topCenter,
+            children: [...previous, ?current],
+          ),
           // The outgoing child runs its animation backwards, so it leaves to the
           // opposite side of the one the new child enters from.
           transitionBuilder: (child, animation) => SlideTransition(
