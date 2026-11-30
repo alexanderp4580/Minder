@@ -13,6 +13,7 @@ class CalendarDayView extends StatelessWidget {
   const CalendarDayView({
     super.key,
     required this.controller,
+    required this.day,
     required this.gutter,
     required this.gridKey,
     required this.initialOffset,
@@ -20,6 +21,9 @@ class CalendarDayView extends StatelessWidget {
     required this.onItem,
   });
   final CalendarController controller;
+
+  /// The day shown; the pager also builds the days beside it.
+  final DateTime day;
   final double gutter;
 
   /// Changes when the grid must open at a new position.
@@ -31,7 +35,6 @@ class CalendarDayView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final day = c.selected;
     final allDay = [
       for (final item in c.items)
         if (isAllDay(item) && item.occursOn(day)) item,

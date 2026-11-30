@@ -17,7 +17,7 @@ import 'calendar_view_bar.dart';
 import 'calendar_week_view.dart';
 import 'format.dart';
 import 'orbital_background.dart';
-import 'period_swipe.dart';
+import 'period_pager.dart';
 import 'screen_header.dart';
 import 'tokens.dart';
 import 'view_zoom.dart';
@@ -50,19 +50,30 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// on opening the screen, on a view change and on Today.
   bool _placeGrid = true;
   int _placements = 0;
-  late CalendarView _view = c.view;
+  late CalendarView _view;
+
+  /// Where the week was scrolled when a day opened from it; Back returns there.
+  double _weekOffset = 0;
+  bool _back = false;
 
   @override
   void initState() {
     super.initState();
+    _view = c.view;
     c.addListener(_changed);
     _place();
   }
 
   void _changed() {
     if (c.view != _view) {
+      if (c.returnsToWeek) _weekOffset = _gridOffset;
       _view = c.view;
-      _placeGrid = true;
+      if (_back) {
+        _gridOffset = _weekOffset;
+      } else {
+        _placeGrid = true;
+      }
+      _back = false;
     }
     _place();
     if (mounted) setState(() {});
@@ -80,8 +91,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     c.goToday();
   }
 
-  Key get _gridKey => ValueKey(
-    'grid-${c.view.name}-${isoDate(c.periodDays.first)}-$_placements',
+  Key _gridKey(DateTime anchor) => ValueKey(
+    'grid-${c.view.name}-${isoDate(periodDays(c.view, anchor).first)}-$_placements',
   );
 
   void _openItem(Item item) => showCalendarItemSheet(
@@ -102,7 +113,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !c.returnsToWeek,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) c.setView(CalendarView.week);
+      if (didPop) return;
+      _back = true;
+      c.setView(CalendarView.week);
     },
     child: _scaffold(context),
   );
@@ -180,11 +193,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 _controls(),
                 const SizedBox(height: Tokens.sectionGap),
-                PeriodSwipe(
-                  period: c.month,
-                  onNext: c.next,
-                  onPrevious: c.previous,
-                  child: CalendarMonthGrid(controller: c),
+                PeriodPager(
+                  key: const ValueKey('pager-month'),
+                  view: CalendarView.month,
+                  anchor: c.month,
+                  onPage: c.showPeriod,
+                  fitHeight: true,
+                  builder: (context, month) =>
+                      CalendarMonthGrid(controller: c, month: month),
                 ),
                 const SizedBox(height: Tokens.blockGap),
                 CalendarAgenda(
@@ -219,23 +235,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
             child: ViewZoom(
               view: c.view,
               focus: _dayFocus(width, gutter),
-              child: PeriodSwipe(
-                period: c.periodDays.first,
-                onNext: c.next,
-                onPrevious: c.previous,
-                child: c.view == CalendarView.day
+              child: PeriodPager(
+                key: ValueKey('pager-${c.view.name}'),
+                view: c.view,
+                anchor: c.anchor,
+                onPage: c.showPeriod,
+                builder: (context, anchor) => c.view == CalendarView.day
                     ? CalendarDayView(
                         controller: c,
+                        day: anchor,
                         gutter: gutter,
-                        gridKey: _gridKey,
+                        gridKey: _gridKey(anchor),
                         initialOffset: _gridOffset,
                         onScroll: (offset) => _gridOffset = offset,
                         onItem: _openItem,
                       )
                     : CalendarWeekView(
                         controller: c,
+                        anchor: anchor,
                         gutter: gutter,
-                        gridKey: _gridKey,
+                        gridKey: _gridKey(anchor),
                         initialOffset: _gridOffset,
                         onScroll: (offset) => _gridOffset = offset,
                       ),

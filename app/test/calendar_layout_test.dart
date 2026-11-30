@@ -48,6 +48,27 @@ void main() {
     );
   });
 
+  test('periodOffset counts days, weeks and months between periods', () {
+    expect(periodOffset(CalendarView.day, thursday, DateTime(2026, 11, 28)), 2);
+    expect(periodOffset(CalendarView.week, thursday, DateTime(2026, 12, 7)), 2);
+    expect(
+      periodOffset(
+        CalendarView.week,
+        DateTime(2026, 11, 29),
+        DateTime(2026, 11, 23),
+      ),
+      0,
+    );
+    expect(periodOffset(CalendarView.month, thursday, DateTime(2027, 2, 1)), 3);
+    expect(
+      periodOffset(CalendarView.month, thursday, DateTime(2026, 10, 31)),
+      -1,
+    );
+    expect(periodDays(CalendarView.week, thursday), [
+      for (var d = 23; d <= 29; d++) DateTime(2026, 11, d),
+    ]);
+  });
+
   test('date-only and day-long items are all day', () {
     expect(
       isAllDay(

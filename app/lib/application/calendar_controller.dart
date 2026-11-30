@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../domain/calendar_period.dart';
+import '../domain/calendar_period.dart' as period show periodDays;
 import '../domain/failure.dart';
 import '../domain/entry.dart';
 import '../domain/item.dart';
@@ -35,22 +36,12 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
   DateTime get now => _now();
   DateTime get today => _day(_now());
 
-  /// The month view keeps its month while a dimmed day of another month is selected.
-  ({DateTime from, DateTime to}) get _range =>
-      periodRange(view, view == CalendarView.month ? month : selected);
+  /// The day that names the shown period. The month view keeps its month while a
+  /// dimmed day of another month is selected.
+  DateTime get anchor => view == CalendarView.month ? month : selected;
 
   /// The days the current view shows, from its first day.
-  List<DateTime> get periodDays {
-    final range = _range;
-    return [
-      for (
-        var d = range.from;
-        d.isBefore(range.to);
-        d = DateTime(d.year, d.month, d.day + 1)
-      )
-        d,
-    ];
-  }
+  List<DateTime> get periodDays => period.periodDays(view, anchor);
 
   List<Item> itemsOn(DateTime day) {
     final out = _items.where((i) => i.occursOn(day)).toList()
@@ -97,10 +88,16 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
     error = null;
     notifyListeners();
     try {
-      final range = _range;
-      final items = await _repository.itemsBetween(range.from, range.to);
+      // The pager shows the previous and next periods while a drag moves between them.
+      final lists = await Future.wait([
+        for (final step in const [0, -1, 1])
+          _fetch(periodRange(view, stepSelected(view, anchor, step))),
+      ]);
       if (_disposed || request != _request) return;
-      _items = items;
+      _items = {
+        for (final list in lists)
+          for (final item in list) item.id: item,
+      }.values.toList();
       error = null;
     } catch (e) {
       if (_disposed || request != _request) return;
@@ -112,15 +109,19 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
     if (!_disposed) notifyListeners();
   }
 
+  Future<List<Item>> _fetch(({DateTime from, DateTime to}) range) =>
+      _repository.itemsBetween(range.from, range.to);
+
   Future<void> _show(DateTime day) {
     selected = _day(day);
     month = DateTime(day.year, day.month);
     return load();
   }
 
-  Future<void> _step(int step) => _show(
-    stepSelected(view, view == CalendarView.month ? month : selected, step),
-  );
+  Future<void> _step(int step) => _show(stepSelected(view, anchor, step));
+
+  /// Shows the period that [day] names, as a swipe of the pager settles on it.
+  Future<void> showPeriod(DateTime day) => _show(day);
 
   Future<void> next() => _step(1);
   Future<void> previous() => _step(-1);

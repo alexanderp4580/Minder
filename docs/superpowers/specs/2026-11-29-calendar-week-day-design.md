@@ -56,7 +56,7 @@ Month keeps its current behaviour: the whole page scrolls as one column (grid, t
 - Overlap: blocks are grouped into clusters of items whose drawn extents overlap (start to start plus the drawn height). Each cluster is split into columns; an item takes the first column that is free at its start. Each block in a cluster is the column width divided by the number of columns in that cluster.
 - A block uses the month-bar style: the item colour at 28 % over Panel, a 2 px item-colour left edge, square corners, 4 px inner padding. Text is 12 px: the title in semibold Text, then (Day only, when it fits) the time range `09:00–09:30` and the location in Muted. A finished item has Muted text, as in the month bars.
 - Now: in today's column, a 1 px Text line across the column with an 8 × 8 px Text square on the left edge, at the current minute. It moves each minute while the page shows. It is neutral: Signal red has no "now" use.
-- Opening position: when Week or Day opens (from another view, from the bottom bar, or with Today), the grid scrolls so that one hour before now is at the top if the period contains today, else 30 minutes before the earliest timed item in the period, else 08:00. Arrows and swipes keep the current scroll position, so the same hours stay in view.
+- Opening position: when Week or Day opens (from another view, from the bottom bar, or with Today), the grid scrolls so that one hour before now is at the top if the period contains today, else 30 minutes before the earliest timed item in the period, else 08:00. Arrows and swipes keep the current scroll position, so the same hours stay in view. Back from a day opened in the week returns the week to where it was scrolled.
 
 ### Day view
 
@@ -85,8 +85,9 @@ A bottom sheet with the same card the month agenda shows (`CalendarItemCard`): t
 
 ### Swipe
 
-- A horizontal drag on the period content (the month grid with its weekday labels, or the week/day grid with its headers and all-day area) moves one period when it travels at least 64 px or ends faster than 300 px/s, and moves more horizontally than vertically. Left goes forward, right goes back. The month agenda below the grid does not take swipes, so a card stays easy to scroll and tap.
-- The new period slides in from the side it comes from over 200 ms (ease out) while the old one slides out. Both stay aligned at the top, so a month with fewer bar lanes does not drop and jump. With reduced motion (`MediaQuery.disableAnimations`) the change is instant.
+- The period content (the month grid with its weekday labels, or the week/day grid with its headers and all-day area) is a pager. A horizontal drag, by finger or mouse, moves the page under the pointer with the neighbouring period beside it; a release past half a page or a flick settles there, anything else springs back. Left goes forward, right goes back. The month agenda below the grid does not take swipes, so a card stays easy to scroll and tap.
+- The controller loads the previous, current and next periods, so a neighbouring page shows its items while it is dragged in. Every week or day page opens at the same hours.
+- Arrows and Today slide the pager over 300 ms (ease out). With reduced motion (`MediaQuery.disableAnimations`), or for a jump of more than one period, the page changes at once. The month pager takes the height of its pages and blends between two heights during a drag.
 - Week and Day change by zooming over 200 ms, centred on the selected day's column: the day grows in from 85 % and the week grows away to 115 % while both fade; going back reverses it. Only period steps slide.
 - Vertical scrolling wins when the finger first moves vertically; the drag recognisers compete in the gesture arena by axis.
 

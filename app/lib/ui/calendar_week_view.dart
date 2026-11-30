@@ -4,24 +4,28 @@ import 'package:flutter/material.dart';
 
 import '../application/calendar_controller.dart';
 import '../domain/calendar_layout.dart';
+import '../domain/calendar_period.dart';
 import 'calendar_month_view.dart';
 import 'calendar_span_bar.dart';
 import 'calendar_time_grid.dart';
 import 'date_names.dart';
 import 'tokens.dart';
 
-/// Monday to Sunday: a day-header row, the all-day lanes and a time grid. Tapping a day
-/// opens it in the day view, where items are wide enough to tap.
+/// Monday to Sunday of the week that holds [anchor]: a day-header row, the all-day lanes
+/// and a time grid. Tapping a day opens it in the day view, where items are wide enough
+/// to tap.
 class CalendarWeekView extends StatelessWidget {
   const CalendarWeekView({
     super.key,
     required this.controller,
+    required this.anchor,
     required this.gutter,
     required this.gridKey,
     required this.initialOffset,
     required this.onScroll,
   });
   final CalendarController controller;
+  final DateTime anchor;
   final double gutter;
   final Key gridKey;
   final double initialOffset;
@@ -30,7 +34,7 @@ class CalendarWeekView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final days = c.periodDays;
+    final days = periodDays(CalendarView.week, anchor);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: gutter),
       child: Column(
@@ -38,9 +42,9 @@ class CalendarWeekView extends StatelessWidget {
         children: [
           const SizedBox(height: Tokens.sectionGap),
           CalendarLoadError(controller: c),
-          _DayHeaders(controller: c),
+          _DayHeaders(controller: c, days: days),
           const SizedBox(height: Tokens.gap),
-          _AllDayLanes(controller: c),
+          _AllDayLanes(controller: c, days: days),
           const SizedBox(height: Tokens.gap),
           const Divider(height: 1, color: Tokens.line),
           Expanded(
@@ -63,8 +67,9 @@ class CalendarWeekView extends StatelessWidget {
 /// The weekday over the date for each column. Today is underlined; the selected day has
 /// the inset Signal frame, as in the month grid.
 class _DayHeaders extends StatelessWidget {
-  const _DayHeaders({required this.controller});
+  const _DayHeaders({required this.controller, required this.days});
   final CalendarController controller;
+  final List<DateTime> days;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +81,7 @@ class _DayHeaders extends StatelessWidget {
     return Row(
       children: [
         SizedBox(width: hourColumnWidth(context)),
-        for (final (i, day) in c.periodDays.indexed)
+        for (final (i, day) in days.indexed)
           Expanded(
             child: Semantics(
               button: true,
@@ -141,13 +146,14 @@ class _DayHeaders extends StatelessWidget {
 /// The week's all-day items as month-style lanes; at most three lanes in view, more
 /// scroll inside the area.
 class _AllDayLanes extends StatelessWidget {
-  const _AllDayLanes({required this.controller});
+  const _AllDayLanes({required this.controller, required this.days});
   final CalendarController controller;
+  final List<DateTime> days;
 
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final spans = assignLanes(c.items.where(isAllDay), c.periodDays.first, 7);
+    final spans = assignLanes(c.items.where(isAllDay), days.first, 7);
     if (spans.isEmpty) return const SizedBox.shrink();
     final bar = spanBarHeight(context), lane = bar + 4;
     final lanes = spans.fold(0, (n, s) => math.max(n, s.lane + 1));

@@ -88,6 +88,9 @@ class FakeItems implements ItemRepository {
   Future<Entry> previewColor(Item item, ItemColor color) async =>
       throw UnimplementedError();
   final requests = <(DateTime, DateTime)>[];
+
+  /// The current period of the latest load, which asks for current, previous, next.
+  (DateTime, DateTime) get current => requests[requests.length - 3];
   final confirmed = <String>[], discarded = <String>[];
   List<Item> items = [];
   bool offline = false;
@@ -134,6 +137,19 @@ class PendingItems extends Fake implements ItemRepository {
     final result = Completer<List<Item>>();
     requests.add(result);
     return result.future;
+  }
+
+  /// Ends the [load]th load (from 0): its current period gets [items].
+  void completeLoad(int load, List<Item> items) {
+    requests[3 * load].complete(items);
+    requests[3 * load + 1].complete([]);
+    requests[3 * load + 2].complete([]);
+  }
+
+  void failLoad(int load, Object error) {
+    for (var i = 0; i < 3; i++) {
+      requests[3 * load + i].completeError(error);
+    }
   }
 }
 

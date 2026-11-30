@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -242,22 +243,40 @@ void main() {
       );
     });
 
+    test('a load fetches the current, previous and next periods', () async {
+      final repo = FakeItems()
+        ..items = [
+          timed('m', 'Monday', utc(2026, 11, 30, 9), utc(2026, 11, 30, 10)),
+        ];
+      final c = thursday(repo);
+      await c.setView(CalendarView.week);
+      expect(repo.requests.sublist(repo.requests.length - 3), [
+        (DateTime(2026, 11, 23), DateTime(2026, 11, 30)),
+        (DateTime(2026, 11, 16), DateTime(2026, 11, 23)),
+        (DateTime(2026, 11, 30), DateTime(2026, 12, 7)),
+      ]);
+      expect(c.items.map((i) => i.id), ['m']);
+      expect(c.anchor, DateTime(2026, 11, 26));
+      await c.showPeriod(DateTime(2026, 12, 3));
+      expect(
+        (c.selected, repo.current),
+        (
+          DateTime(2026, 12, 3),
+          (DateTime(2026, 11, 30), DateTime(2026, 12, 7)),
+        ),
+      );
+    });
+
     test('week view loads Monday to Monday and steps seven days', () async {
       final repo = FakeItems();
       final c = thursday(repo);
       await c.setView(CalendarView.week);
-      expect(repo.requests.last, (
-        DateTime(2026, 11, 23),
-        DateTime(2026, 11, 30),
-      ));
+      expect(repo.current, (DateTime(2026, 11, 23), DateTime(2026, 11, 30)));
       expect(c.periodDays.first, DateTime(2026, 11, 23));
       expect(c.periodDays, hasLength(7));
       await c.next();
       expect(c.selected, DateTime(2026, 12, 3));
-      expect(repo.requests.last, (
-        DateTime(2026, 11, 30),
-        DateTime(2026, 12, 7),
-      ));
+      expect(repo.current, (DateTime(2026, 11, 30), DateTime(2026, 12, 7)));
       await c.previous();
       expect(c.selected, DateTime(2026, 11, 26));
     });
@@ -266,17 +285,11 @@ void main() {
       final repo = FakeItems();
       final c = thursday(repo);
       await c.setView(CalendarView.day);
-      expect(repo.requests.last, (
-        DateTime(2026, 11, 26),
-        DateTime(2026, 11, 27),
-      ));
+      expect(repo.current, (DateTime(2026, 11, 26), DateTime(2026, 11, 27)));
       expect(c.periodDays, [DateTime(2026, 11, 26)]);
       await c.previous();
       expect(c.selected, DateTime(2026, 11, 25));
-      expect(repo.requests.last, (
-        DateTime(2026, 11, 25),
-        DateTime(2026, 11, 26),
-      ));
+      expect(repo.current, (DateTime(2026, 11, 25), DateTime(2026, 11, 26)));
     });
 
     test('switching view keeps the selected day', () async {
@@ -288,10 +301,7 @@ void main() {
       await c.setView(CalendarView.month);
       expect(c.month, DateTime(2026, 11));
       expect(c.selected, DateTime(2026, 11, 18));
-      expect(repo.requests.last, (
-        DateTime(2026, 10, 26),
-        DateTime(2026, 12, 7),
-      ));
+      expect(repo.current, (DateTime(2026, 10, 26), DateTime(2026, 12, 7)));
     });
 
     test(
@@ -311,10 +321,7 @@ void main() {
       await c.goToday();
       expect(c.view, CalendarView.week);
       expect(c.selected, DateTime(2026, 11, 26));
-      expect(repo.requests.last, (
-        DateTime(2026, 11, 23),
-        DateTime(2026, 11, 30),
-      ));
+      expect(repo.current, (DateTime(2026, 11, 23), DateTime(2026, 11, 30)));
     });
 
     test('openDay selects the day and shows the day view', () async {
@@ -323,10 +330,7 @@ void main() {
       await c.setView(CalendarView.week);
       await c.openDay(DateTime(2026, 11, 24));
       expect((c.view, c.selected), (CalendarView.day, DateTime(2026, 11, 24)));
-      expect(repo.requests.last, (
-        DateTime(2026, 11, 24),
-        DateTime(2026, 11, 25),
-      ));
+      expect(repo.current, (DateTime(2026, 11, 24), DateTime(2026, 11, 25)));
     });
 
     test('a superseded week load is ignored', () async {
@@ -337,11 +341,11 @@ void main() {
       );
       final month = pending.load();
       final week = pending.setView(CalendarView.week);
-      repo.requests[1].complete([
+      repo.completeLoad(1, [
         item('w', 'Week item', start: utc(2026, 11, 24, 9)),
       ]);
       await week;
-      repo.requests[0].complete([
+      repo.completeLoad(0, [
         item('m', 'Month item', start: utc(2026, 11, 2, 9)),
       ]);
       await month;
@@ -705,6 +709,37 @@ void main() {
       expect(c.returnsToWeek, isFalse);
     });
 
+    testWidgets('Back to the week keeps the week where it was scrolled', (
+      tester,
+    ) async {
+      await showCalendar(tester, FakeItems(), view: CalendarView.week);
+      await tester.drag(
+        find.byKey(const ValueKey('time-grid')),
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+      final before = gridOffset(tester);
+      await tester.tap(find.text('27'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(gridOffset(tester), before);
+    });
+
+    testWidgets('a day opened from a scrolled week opens at its own hours', (
+      tester,
+    ) async {
+      await showCalendar(tester, FakeItems(), view: CalendarView.week);
+      await tester.drag(
+        find.byKey(const ValueKey('time-grid')),
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('27'));
+      await tester.pumpAndSettle();
+      expect(gridOffset(tester), 8 * 60);
+    });
+
     testWidgets('Back from a day chosen in the view row leaves the calendar', (
       tester,
     ) async {
@@ -812,9 +847,10 @@ void main() {
       tester,
     ) async {
       final c = await showCalendar(tester, FakeItems());
-      await tester.drag(
+      await tester.fling(
         find.byKey(const ValueKey('day-2026-11-12')),
         const Offset(-200, 0),
+        1000,
       );
       await tester.pumpAndSettle();
       expect(c.month, DateTime(2026, 12));
@@ -829,9 +865,10 @@ void main() {
         FakeItems(),
         view: CalendarView.week,
       );
-      await tester.drag(
+      await tester.fling(
         find.byKey(const ValueKey('time-grid')),
         const Offset(200, 0),
+        1000,
       );
       await tester.pumpAndSettle();
       expect(c.selected, DateTime(2026, 11, 19));
@@ -847,6 +884,22 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(c.selected, DateTime(2026, 11, 26));
+    });
+
+    testWidgets('a mouse drag pages as a finger does', (tester) async {
+      final c = await showCalendar(tester, FakeItems(), view: CalendarView.day);
+      final grid = tester.getCenter(find.byKey(const ValueKey('time-grid')));
+      final mouse = await tester.startGesture(
+        grid,
+        kind: PointerDeviceKind.mouse,
+      );
+      for (var i = 0; i < 10; i++) {
+        await mouse.moveBy(const Offset(-25, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(c.selected, DateTime(2026, 11, 27));
     });
 
     testWidgets('a vertical drag scrolls and keeps the period', (tester) async {
@@ -878,16 +931,108 @@ void main() {
       );
       await tester.pumpAndSettle();
       final before = gridOffset(tester);
-      await tester.drag(
+      await tester.fling(
         find.byKey(const ValueKey('time-grid')),
         const Offset(-200, 0),
+        1000,
       );
       await tester.pumpAndSettle();
       expect(c.selected, DateTime(2026, 11, 27));
       expect(gridOffset(tester), before);
     });
 
-    testWidgets('a shorter month slides in level with the taller one', (
+    testWidgets('a drag moves the month under the finger beside the next', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      final c = await showCalendar(tester, FakeItems(), settle: false);
+      final start = tester.getRect(find.byType(CalendarMonthGrid));
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('day-2026-11-12'))),
+      );
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(const Offset(-15, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final [november, december] = [
+        for (final e in find.byType(CalendarMonthGrid).evaluate())
+          tester.getRect(find.byWidget(e.widget)),
+      ];
+      expect(start.left - november.left, inInclusiveRange(100, 150));
+      expect(december.left, closeTo(november.right, 1));
+      expect(c.month, DateTime(2026, 11));
+      // A pause before lifting the finger leaves no fling speed.
+      await tester.pump(const Duration(milliseconds: 300));
+      await drag.up();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.month, DateTime(2026, 11));
+      expect(tester.getRect(find.byType(CalendarMonthGrid).first), start);
+    });
+
+    testWidgets('the next week shows its items while the drag is under way', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      final repo = FakeItems()
+        ..items = [
+          timed('gym', 'Gym', utc(2026, 12, 1, 9), utc(2026, 12, 1, 10)),
+        ];
+      await showCalendar(tester, repo, view: CalendarView.week, settle: false);
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('time-grid')).first),
+      );
+      for (var i = 0; i < 6; i++) {
+        await drag.moveBy(const Offset(-20, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(find.byKey(const ValueKey('block-gym')), findsOneWidget);
+      await drag.up();
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('every week page opens at the same hours', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      await showCalendar(
+        tester,
+        FakeItems(),
+        view: CalendarView.week,
+        settle: false,
+      );
+      await tester.drag(
+        find.byKey(const ValueKey('time-grid')),
+        const Offset(0, -300),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('time-grid'))),
+      );
+      for (var i = 0; i < 6; i++) {
+        await drag.moveBy(const Offset(-20, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final offsets = [
+        for (final e
+            in find
+                .descendant(
+                  of: find.byKey(const ValueKey('time-grid')),
+                  matching: find.byType(Scrollable),
+                )
+                .evaluate())
+          (e as StatefulElement).state is ScrollableState
+              ? ((e).state as ScrollableState).position.pixels
+              : null,
+      ];
+      expect(offsets, hasLength(2));
+      expect(offsets.toSet(), hasLength(1));
+      await drag.up();
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('while dragging, the month height blends between both months', (
       tester,
     ) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -897,21 +1042,70 @@ void main() {
           for (final id in ['a', 'b', 'c'])
             allDay(id, 'Trip $id', '2026-11-03'),
         ];
-      await showCalendar(tester, repo, settle: false);
-      await tester.drag(
-        find.byKey(const ValueKey('day-2026-11-12')),
-        const Offset(-200, 0),
+      final c = await showCalendar(tester, repo, settle: false);
+      double height() =>
+          tester.getSize(find.byKey(const ValueKey('period-pager'))).height;
+      final november = height();
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('day-2026-11-12'))),
       );
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(const Offset(-15, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final midway = height();
+      await tester.pump(const Duration(milliseconds: 300));
+      await drag.up();
+      await tester.pump(const Duration(seconds: 1));
+      await c.next();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final december = height();
+      expect(december, lessThan(november));
+      expect(midway, lessThan(november));
+      expect(midway, greaterThan(december));
+    });
+
+    testWidgets('the arrows slide the pager to the next week', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      final c = await showCalendar(
+        tester,
+        FakeItems(),
+        view: CalendarView.week,
+        settle: false,
+      );
+      await tester.tap(find.byTooltip('Next week'));
+      // The tap's frame starts the slide; its clock runs from the next frame.
+      await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      final grids = find.byType(CalendarMonthGrid);
-      expect(grids, findsNWidgets(2));
-      final [old, entering] = [
-        for (final e in grids.evaluate())
-          tester.getRect(find.byWidget(e.widget)),
-      ];
-      expect(entering.height, lessThan(old.height));
-      expect(entering.top, old.top);
+      expect(find.byType(CalendarWeekView), findsNWidgets(2));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(CalendarWeekView), findsOneWidget);
+      expect(c.selected, DateTime(2026, 12, 3));
+      expect(find.text('30 Nov – 6 Dec'), findsOneWidget);
+    });
+
+    testWidgets('an arrow keeps the weekday the owner selected', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      final c = await showCalendar(
+        tester,
+        FakeItems(),
+        view: CalendarView.week,
+        settle: false,
+      );
+      c.select(DateTime(2026, 11, 23));
+      await tester.tap(find.byTooltip('Next week'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.selected, DateTime(2026, 11, 30));
+      await tester.tap(find.text('Today'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.selected, DateTime(2026, 11, 26));
     });
 
     testWidgets('a day opened from the week zooms in, Back zooms out', (
@@ -936,24 +1130,12 @@ void main() {
           )
           .scale
           .value;
-      Offset slideOf(Type view) => tester
-          .widget<SlideTransition>(
-            find
-                .ancestor(
-                  of: find.byType(view),
-                  matching: find.byType(SlideTransition),
-                )
-                .first,
-          )
-          .position
-          .value;
 
       await tester.tap(find.text('27'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(scaleOf(CalendarDayView), inExclusiveRange(.85, 1));
       expect(scaleOf(CalendarWeekView), inExclusiveRange(1, 1.15));
-      expect(slideOf(CalendarDayView), Offset.zero);
       await tester.pump(const Duration(seconds: 1));
 
       await tester.binding.handlePopRoute();
@@ -961,45 +1143,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(scaleOf(CalendarWeekView), inExclusiveRange(1, 1.15));
       expect(scaleOf(CalendarDayView), inExclusiveRange(.85, 1));
-      expect(slideOf(CalendarWeekView), Offset.zero);
     });
 
-    testWidgets('the new month slides in over 200 ms', (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures();
-      await showCalendar(tester, FakeItems(), settle: false);
-      await tester.drag(
-        find.byKey(const ValueKey('day-2026-11-12')),
-        const Offset(-200, 0),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(const ValueKey('day-2026-11-12')), findsOneWidget);
-      expect(find.byKey(const ValueKey('day-2026-12-10')), findsOneWidget);
-      final entering = tester.getCenter(
-        find.byKey(const ValueKey('day-2026-12-10')),
-      );
-      final leaving = tester.getCenter(
-        find.byKey(const ValueKey('day-2026-11-12')),
-      );
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(find.byKey(const ValueKey('day-2026-11-12')), findsNothing);
-      final landed = tester.getCenter(
-        find.byKey(const ValueKey('day-2026-12-10')),
-      );
-      // The next month enters from the right while the old one leaves to the left.
-      expect(entering.dx, greaterThan(landed.dx));
-      expect(leaving.dx, lessThan(landed.dx));
-    });
-
-    testWidgets('with reduced motion the new month shows at once', (
+    testWidgets('with reduced motion the arrows change the month at once', (
       tester,
     ) async {
       await showCalendar(tester, FakeItems());
-      await tester.drag(
-        find.byKey(const ValueKey('day-2026-11-12')),
-        const Offset(-200, 0),
-      );
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pump();
       await tester.pump();
       expect(find.byKey(const ValueKey('day-2026-11-12')), findsNothing);
       expect(find.byKey(const ValueKey('day-2026-12-10')), findsOneWidget);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../application/calendar_controller.dart';
+import '../domain/calendar_period.dart';
 import '../domain/capture_repository.dart';
 import '../domain/link_launcher.dart';
 import 'calendar_item_card.dart';
@@ -8,14 +9,20 @@ import 'date_names.dart';
 import 'calendar_week.dart';
 import 'tokens.dart';
 
-/// The six-week month grid: weekday labels and week rows with named bars.
+/// The six-week grid of [month]: weekday labels and week rows with named bars.
 class CalendarMonthGrid extends StatelessWidget {
-  const CalendarMonthGrid({super.key, required this.controller});
+  const CalendarMonthGrid({
+    super.key,
+    required this.controller,
+    required this.month,
+  });
   final CalendarController controller;
+  final DateTime month;
 
   @override
   Widget build(BuildContext context) {
     final c = controller;
+    final start = monthGridStart(month);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -41,14 +48,10 @@ class CalendarMonthGrid extends StatelessWidget {
         for (var w = 0; w < 6; w++) ...[
           if (w > 0) const SizedBox(height: Tokens.gap),
           CalendarWeek(
-            start: DateTime(
-              c.gridStart.year,
-              c.gridStart.month,
-              c.gridStart.day + w * 7,
-            ),
+            start: DateTime(start.year, start.month, start.day + w * 7),
             index: w,
             items: c.items,
-            month: c.month,
+            month: month,
             selected: c.selected,
             today: c.today,
             onSelect: c.select,

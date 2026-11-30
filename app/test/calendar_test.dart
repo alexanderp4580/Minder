@@ -48,8 +48,7 @@ void main() {
     final c = controller(repo);
     await c.load();
     expect(c.gridStart, DateTime(2026, 10, 26));
-    expect(repo.requests.single.$1, DateTime(2026, 10, 26));
-    expect(repo.requests.single.$2, DateTime(2026, 12, 7));
+    expect(repo.current, (DateTime(2026, 10, 26), DateTime(2026, 12, 7)));
     expect(c.selected, DateTime(2026, 11, 12));
     c.dispose();
   });
@@ -82,7 +81,7 @@ void main() {
     await c.load();
     await c.next();
     expect(c.month, DateTime(2026, 12));
-    expect(repo.requests.length, 2);
+    expect(repo.current, (DateTime(2026, 11, 30), DateTime(2027, 1, 11)));
     await c.previous();
     repo.offline = true;
     await c.load();
@@ -96,13 +95,9 @@ void main() {
     final c = CalendarController(repo, now: () => DateTime(2026, 11, 12));
     final november = c.load();
     final december = c.next();
-    repo.requests[1].complete([
-      item('dec', 'December', start: utc(2026, 12, 13)),
-    ]);
+    repo.completeLoad(1, [item('dec', 'December', start: utc(2026, 12, 13))]);
     await december;
-    repo.requests[0].complete([
-      item('nov', 'November', start: utc(2026, 11, 13)),
-    ]);
+    repo.completeLoad(0, [item('nov', 'November', start: utc(2026, 11, 13))]);
     await november;
     expect(c.month, DateTime(2026, 12));
     expect(c.itemsOn(DateTime(2026, 12, 13)).map((i) => i.id), ['dec']);
@@ -115,11 +110,11 @@ void main() {
     final c = CalendarController(repo);
     final first = c.load();
     final latest = c.next();
-    repo.requests[0].completeError(const RepositoryFailure('Old failure'));
+    repo.failLoad(0, const RepositoryFailure('Old failure'));
     await first;
     expect(c.loading, true);
     expect(c.error, isNull);
-    repo.requests[1].complete([]);
+    repo.completeLoad(1, []);
     await latest;
     expect(c.loading, false);
     expect(c.error, isNull);
