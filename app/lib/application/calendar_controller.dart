@@ -6,9 +6,8 @@ import '../domain/failure.dart';
 import '../domain/entry.dart';
 import '../domain/item.dart';
 import '../domain/item_repository.dart';
-import 'item_deleter.dart';
 
-class CalendarController extends ChangeNotifier implements ItemDeleter {
+class CalendarController extends ChangeNotifier implements ItemDeletion {
   CalendarController(this._repository, {DateTime Function()? now})
     : _now = now ?? DateTime.now {
     final today = _day(_now());
@@ -81,15 +80,14 @@ class CalendarController extends ChangeNotifier implements ItemDeleter {
   Future<Entry> previewDelete(Item item) => _repository.previewDelete(item);
 
   @override
-  Future<void> confirmDelete(String changeId) async {
-    await _repository.confirm(changeId);
+  Future<Entry> confirm(String changeId) async {
+    final result = await _repository.confirm(changeId);
     await load();
+    return result;
   }
 
   @override
-  Future<void> discardDelete(String changeId) async {
-    await _repository.discard(changeId);
-  }
+  Future<Entry> discard(String changeId) => _repository.discard(changeId);
 
   Future<void> load() async {
     if (_disposed) return;

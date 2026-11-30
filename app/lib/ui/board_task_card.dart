@@ -45,80 +45,76 @@ class BoardTaskCard extends StatelessWidget {
           ],
         ),
     ];
+    // A Material, so the tap ink shows over the panel; the colour stripe is its left border.
     return Material(
+      key: ValueKey('stripe-${item.id}'),
       color: Tokens.panel,
-      shape: const Border.fromBorderSide(BorderSide(color: Tokens.line)),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              key: ValueKey('stripe-${item.id}'),
-              width: 4,
-              child: ColoredBox(color: itemColour(item.color)),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InkWell(
-                    onTap: onOpen,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: double.infinity,
-                            child: Text(
-                              item.title,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: done ? Tokens.muted : Tokens.text,
-                                decoration: done
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                              ),
-                            ),
+      shape: Border(
+        top: const BorderSide(color: Tokens.line),
+        right: const BorderSide(color: Tokens.line),
+        bottom: const BorderSide(color: Tokens.line),
+        left: BorderSide(color: itemColour(item.color), width: 4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            key: ValueKey('open-${item.id}'),
+            button: true,
+            hint: 'Opens task details',
+            child: InkWell(
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: Text(
+                        item.title,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: done ? Tokens.muted : Tokens.text,
+                          decoration: done ? TextDecoration.lineThrough : null,
+                        ),
+                      ),
+                    ),
+                    if (facts.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      DefaultTextStyle.merge(
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Tokens.muted,
+                        ),
+                        child: IconTheme.merge(
+                          data: const IconThemeData(color: Tokens.muted),
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
+                            children: facts,
                           ),
-                          if (facts.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            DefaultTextStyle.merge(
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Tokens.muted,
-                              ),
-                              child: IconTheme.merge(
-                                data: const IconThemeData(color: Tokens.muted),
-                                child: Wrap(
-                                  spacing: 12,
-                                  runSpacing: 4,
-                                  children: facts,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 12, 10),
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: OutlinedButton(
-                        key: ValueKey('move-${item.id}'),
-                        onPressed: busy ? null : () => onMove(move.to),
-                        child: Text(move.label),
-                      ),
-                    ),
-                  ),
-                ],
+                    ],
+                  ],
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 12, 10),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton(
+                key: ValueKey('move-${item.id}'),
+                onPressed: busy ? null : () => onMove(move.to),
+                child: Text(move.label),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

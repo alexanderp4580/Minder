@@ -4,6 +4,9 @@
 Needs .local/minder (built server) and OPENROUTER_MINDER_TOKEN, for example
 `tokencrypt run --with openrouter_minder_token -- toolchain/real-model-agent-check`.
 Uses a temporary database and synthetic sources. The key never reaches the browser or the Node process."""
+import datetime
+from zoneinfo import ZoneInfo
+
 import argparse, base64, json, os, secrets, socket, sqlite3, subprocess, tempfile, time, urllib.request
 from pathlib import Path
 
@@ -27,7 +30,8 @@ def main():
                       'LISTEN_ADDR': f'127.0.0.1:{port}', 'EMAIL_CAPTURE_ENABLED': 'true', 'EMAIL_ALLOWED_SENDERS': 'owner@example.com',
                       'EMAIL_RECIPIENT': 'assistant@example.net', 'EMAIL_SOURCE_DIR': directory + '/sources', 'EMAIL_INGEST_HMAC_KEY': hmac,
                       'MONTHLY_LIMIT_EUR': '5'}
-        node_env = {**env, 'MINDER_URL': f'http://127.0.0.1:{port}', 'MINDER_EMAIL_TEST_KEY': hmac}
+        first_day = datetime.datetime.now(ZoneInfo('Europe/Amsterdam')).date() + datetime.timedelta(days=21)
+        node_env = {**env, 'MINDER_PREPARATION_FIRST_DAY': first_day.isoformat(), 'MINDER_URL': f'http://127.0.0.1:{port}', 'MINDER_EMAIL_TEST_KEY': hmac}
         with open(directory + '/server.log', 'w') as log:
             server = subprocess.Popen([str(ROOT / '.local/minder')], cwd=ROOT, env=server_env, stdout=log, stderr=log)
             try:
@@ -49,9 +53,8 @@ def main():
                 if args.preparation:
                     scheduled = connection.execute("select next_at from reminder_schedule where state='active'").fetchall()
                     assert len(scheduled) == 1, 'Confirmed questionnaire needs one active schedule'
-                    import datetime
                     actual_day = datetime.datetime.fromtimestamp(scheduled[0][0], datetime.timezone.utc).date().isoformat()
-                    assert actual_day == '2026-11-28', 'The saved notification must follow the final four-day work-date correction'
+                    assert actual_day == (first_day - datetime.timedelta(days=4)).isoformat(), 'The saved notification must follow the final four-day work-date correction'
                 kinds = {}
                 for turn in turns:
                     kinds[turn['kind']] = kinds.get(turn['kind'], 0) + 1

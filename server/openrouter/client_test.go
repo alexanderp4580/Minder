@@ -264,3 +264,39 @@ func TestMessagesWithoutBreakpointsAreUnchanged(t *testing.T) {
 		}
 	}
 }
+
+func TestPromptCacheModes(t *testing.T) {
+	messages := func() []assistant.Message {
+		return []assistant.Message{
+			{Role: "system", Content: "RULES. Clock.", CachePrefix: len("RULES.")},
+			{Role: "user", Content: "Hello", Cache: true},
+		}
+	}
+	for _, tc := range []struct {
+		mode      string
+		marked    bool
+		wantTTL   any
+		wantNoTTL bool
+	}{{"", true, nil, true}, {"5m", true, nil, true}, {"1h", true, "1h", false}, {"off", false, nil, true}} {
+		t.Run("mode "+tc.mode, func(t *testing.T) {
+			var seen map[string]any
+			m := provider(t, `{"choices":[{"finish_reason":"stop","message":{"content":"Hi"}}],"usage":{"cost":0.001}}`, &seen)
+			m.Cache = tc.mode
+			in := messages()
+			if _, e := m.Complete(context.Background(), in); e != nil {
+				t.Fatal(e)
+			}
+			if in[0].CachePrefix == 0 || !in[1].Cache {
+				t.Fatal("the caller's messages were changed")
+			}
+			raw, _ := json.Marshal(seen["messages"])
+			text := string(raw)
+			if strings.Contains(text, "cache_control") != tc.marked {
+				t.Fatalf("cache_control present = %v, want %v: %s", !tc.marked, tc.marked, text)
+			}
+			if tc.marked && strings.Contains(text, `"ttl":"1h"`) != (tc.wantTTL == "1h") {
+				t.Fatalf("ttl: %s", text)
+			}
+		})
+	}
+}

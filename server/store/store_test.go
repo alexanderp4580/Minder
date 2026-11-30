@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -216,4 +217,67 @@ func mustBoard(t *testing.T, s *Store, now time.Time) domain.Board {
 		t.Fatal(e)
 	}
 	return b
+}
+
+// TestBoardReadMatchesTheGoRulesForEveryCombination checks the SQL narrowing against
+// domain.BoardColumns for every combination of the fields the board rules read.
+func TestBoardReadMatchesTheGoRulesForEveryCombination(t *testing.T) {
+	s, e := Open(filepath.Join(t.TempDir(), "db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	now := time.Now().UTC()
+	stamp := func(days int) string { return now.AddDate(0, 0, days).Format(time.RFC3339Nano) }
+	n := 0
+	for _, status := range []domain.ItemStatus{domain.ItemOpen, domain.ItemInProgress, domain.ItemDone, domain.ItemCancelled} {
+		for _, kind := range []domain.ItemKind{"", domain.KindTask, domain.KindReminder, domain.KindEvent} {
+			for _, recurring := range []bool{false, true} {
+				for mask := 0; mask < 16; mask++ {
+					for _, finished := range []string{"", stamp(-2), stamp(-30)} {
+						n++
+						i := domain.Item{ID: fmt.Sprintf("i%05d", n), Title: "t", Status: status, Kind: kind, Timezone: "UTC", Version: 1, CreatedAt: stamp(-40), UpdatedAt: stamp(-40), CompletedAt: finished}
+						if recurring {
+							i.Recurrence = &domain.Recurrence{Every: "daily", Interval: 1}
+						}
+						if mask&1 != 0 {
+							i.StartAt = "2026-12-01T10:00:00Z"
+						}
+						if mask&2 != 0 {
+							i.DueAt = "2026-12-01T10:00:00Z"
+						}
+						if mask&4 != 0 {
+							i.StartDate = "2026-12-01"
+						}
+						if mask&8 != 0 {
+							i.DueDate = "2026-12-01"
+						}
+						if e = s.Transact(func(tx port.Transaction) error { return tx.PutItem(i) }); e != nil {
+							t.Fatal(e)
+						}
+					}
+				}
+			}
+		}
+	}
+	all, e := s.Items()
+	if e != nil {
+		t.Fatal(e)
+	}
+	want, got := domain.BoardColumns(all, now), mustBoard(t, s, now)
+	ids := func(col []domain.Item) string {
+		out := ""
+		for _, i := range col {
+			out += i.ID + " "
+		}
+		return out
+	}
+	for name, pair := range map[string][2][]domain.Item{"open": {want.Open, got.Open}, "in progress": {want.InProgress, got.InProgress}, "done": {want.Done, got.Done}} {
+		if ids(pair[0]) != ids(pair[1]) {
+			t.Fatalf("%s differs between the SQL read and the Go rules over %d items", name, n)
+		}
+	}
+	if len(want.Open) == 0 || len(want.InProgress) == 0 || len(want.Done) == 0 {
+		t.Fatal("the combinations must reach every column", len(want.Open), len(want.InProgress), len(want.Done))
+	}
 }

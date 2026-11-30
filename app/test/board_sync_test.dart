@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minder/application/board_chat_sync.dart';
+import 'package:minder/ui/board_sync.dart';
 import 'package:minder/application/board_controller.dart';
 import 'package:minder/domain/failure.dart';
 import 'package:minder/ui/format.dart';
@@ -54,11 +54,7 @@ void main() {
     () async {
       await c.load();
       final chat = Cursor();
-      final sync = BoardChatSync(
-        source: chat,
-        cursor: () => chat.value,
-        board: c,
-      );
+      final sync = BoardSync(chat: chat, cursor: () => chat.value, board: c);
       addTearDown(sync.dispose);
       final before = repo.loads;
       chat.changed();
@@ -80,5 +76,26 @@ void main() {
 
   test('the preview names the shown_on field', () {
     expect(fieldLabel('shown_on'), 'Shown on');
+  });
+
+  testWidgets('returning to the app refreshes the board', (tester) async {
+    await c.load();
+    final sync = BoardSync(chat: Cursor(), cursor: () => 0, board: c);
+    addTearDown(sync.dispose);
+    final before = repo.loads;
+    repo.items.add(task('b', 'open'));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(repo.loads, before, reason: 'going to the background does nothing');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(repo.loads, before + 1);
+    expect(c.board.open.map((i) => i.id), ['a', 'b']);
+    sync.dispose();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(repo.loads, before + 1, reason: 'a disposed sync stops observing');
   });
 }

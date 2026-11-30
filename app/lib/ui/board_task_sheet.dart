@@ -7,12 +7,14 @@ import 'calendar_item_details.dart';
 import 'carbon_icon.dart';
 import 'tokens.dart';
 
-/// Opens the details of one task. [onMove] receives the chosen column; [onDelete] starts the delete preview.
+/// Opens the details of one task. [onMove] receives the chosen column; [onEdit] opens the edit
+/// dialog; [onDelete] starts the delete preview.
 Future<void> showBoardTaskSheet(
   BuildContext context, {
   required Item item,
   required LinkLauncher? launcher,
   required ValueChanged<ItemStatus> onMove,
+  required VoidCallback onEdit,
   required VoidCallback onDelete,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -80,6 +82,14 @@ Future<void> showBoardTaskSheet(
               spacing: 8,
               runSpacing: 8,
               children: [
+                OutlinedButton(
+                  key: const ValueKey('sheet-edit'),
+                  onPressed: () {
+                    Navigator.of(sheet).pop();
+                    onEdit();
+                  },
+                  child: const Text('Edit'),
+                ),
                 for (final status in boardStatuses)
                   if (status != item.status)
                     OutlinedButton(

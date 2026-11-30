@@ -82,6 +82,7 @@ class Item {
 
     this.dueAt,
     this.remindAt,
+    this.completedAt,
     this.durationMinutes = 0,
     this.priority = 0,
     this.version = 0,
@@ -112,6 +113,9 @@ class Item {
   /// Minutes before the start or deadline at which a reminder fires.
   final List<int> reminderOffsets;
   final DateTime? startAt, dueAt, endAt, startDate, endDate, dueDate, remindAt;
+
+  /// When a done task was finished.
+  final DateTime? completedAt;
   final List<String> sourceIds;
   final String startLocal, endLocal, startTimezone, endTimezone;
   final int durationMinutes, priority, version;

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../application/item_deleter.dart';
 import '../domain/entry.dart';
 import '../domain/failure.dart';
 import '../domain/item.dart';
+import '../domain/item_repository.dart';
 import 'format.dart';
 import 'tokens.dart';
 
@@ -12,10 +12,10 @@ import 'tokens.dart';
 class ItemDeleteDialog extends StatefulWidget {
   const ItemDeleteDialog({
     super.key,
-    required this.controller,
+    required this.deletion,
     required this.item,
   });
-  final ItemDeleter controller;
+  final ItemDeletion deletion;
   final Item item;
   @override
   State<ItemDeleteDialog> createState() => _ItemDeleteDialogState();
@@ -29,7 +29,7 @@ class _ItemDeleteDialogState extends State<ItemDeleteDialog> {
   @override
   void initState() {
     super.initState();
-    _preview = widget.controller.previewDelete(widget.item);
+    _preview = widget.deletion.previewDelete(widget.item);
   }
 
   String _message(Object e) => e is RepositoryFailure
@@ -43,9 +43,9 @@ class _ItemDeleteDialogState extends State<ItemDeleteDialog> {
     });
     try {
       if (delete) {
-        await widget.controller.confirmDelete(changeId);
+        await widget.deletion.confirm(changeId);
       } else {
-        await widget.controller.discardDelete(changeId);
+        await widget.deletion.discard(changeId);
       }
       _decided = true;
       if (mounted) Navigator.of(context).pop();
@@ -62,9 +62,7 @@ class _ItemDeleteDialogState extends State<ItemDeleteDialog> {
   void _discardIfOpen() {
     if (_decided) return;
     _decided = true;
-    _preview
-        .then((e) => widget.controller.discardDelete(e.change!.id))
-        .ignore();
+    _preview.then((e) => widget.deletion.discard(e.change!.id)).ignore();
   }
 
   Widget _content(AsyncSnapshot<Entry> snapshot) {

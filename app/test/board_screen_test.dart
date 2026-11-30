@@ -342,6 +342,40 @@ void main() {
     expect(find.text('Nothing done in the last 14 days.'), findsOneWidget);
   });
 
+  testWidgets('the board says what it leaves out', (tester) async {
+    await pump(tester, size: const Size(1100, 800));
+    expect(find.text('Tasks with a date are on the Calendar.'), findsOneWidget);
+    expect(
+      find.text('Done tasks older than 14 days are not shown.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a failed add shows its message without Retry', (tester) async {
+    final h = await pump(tester);
+    h.repo.failNext = const RepositoryFailure(
+      'Use a title with 1 to 200 characters.',
+    );
+    await tester.enterText(find.byKey(const ValueKey('add-task')), 'x');
+    await tester.tap(find.byKey(const ValueKey('add-task-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Use a title with 1 to 200 characters.'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+  });
+
+  testWidgets(
+    'a card needs no intrinsic layout pass and is described as a button',
+    (tester) async {
+      await pump(tester);
+      expect(find.byType(IntrinsicHeight), findsNothing);
+      final handle = tester.ensureSemantics();
+      final node = tester.getSemantics(find.byKey(const ValueKey('open-a')));
+      expect(node.hint, 'Opens task details');
+      expect(node.label, contains('Task a'));
+      handle.dispose();
+    },
+  );
+
   testWidgets('a load error shows a message and Retry reloads', (tester) async {
     final h = await pump(tester, load: false);
     h.repo.failNext = const RepositoryFailure(
@@ -403,6 +437,104 @@ void main() {
       expect(find.text('Task a'), findsNothing);
     },
   );
+
+  testWidgets('Edit in the sheet changes only what the owner changed', (
+    tester,
+  ) async {
+    final h = await pump(tester);
+    await tester.tap(find.text('Task a'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sheet-edit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit task'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('edit-title')))
+          .controller!
+          .text,
+      'Task a',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('edit-notes')))
+          .controller!
+          .text,
+      'Ask for **two** quotes',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('edit-title')),
+      '  Call the plumber  ',
+    );
+    await tester.tap(find.byKey(const ValueKey('edit-priority')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('None').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
+    expect(
+      h.repo.calls,
+      contains('edit a title=Call the plumber notes=null priority=0 v1'),
+    );
+    expect(find.text('Edit task'), findsNothing);
+    expect(find.text('Call the plumber'), findsOneWidget);
+  });
+
+  testWidgets('Save needs a title, and Cancel changes nothing', (tester) async {
+    final h = await pump(tester);
+    await tester.tap(find.text('Task a'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sheet-edit')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const ValueKey('edit-save')))
+          .onPressed,
+      isNull,
+      reason: 'An unchanged form must not send an empty edit',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('edit-notes')),
+      'New notes',
+    );
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const ValueKey('edit-save')))
+          .onPressed,
+      isNotNull,
+      reason: 'Changing notes alone enables Save',
+    );
+    await tester.enterText(find.byKey(const ValueKey('edit-title')), '   ');
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const ValueKey('edit-save')))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.byKey(const ValueKey('edit-cancel')));
+    await tester.pumpAndSettle();
+    expect(h.repo.calls.where((c) => c.startsWith('edit')), isEmpty);
+    expect(find.text('Edit task'), findsNothing);
+  });
+
+  testWidgets('a task changed elsewhere says so after an edit', (tester) async {
+    final h = await pump(tester);
+    await tester.tap(find.text('Task a'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sheet-edit')));
+    await tester.pumpAndSettle();
+    h.repo.items[0] = task('a', 'open', version: 5);
+    // The screen edits the newest copy it has, so a stale sheet is not the cause here.
+    await tester.enterText(find.byKey(const ValueKey('edit-title')), 'New');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('This task changed. The board is updated.'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('Delete in the sheet opens the delete preview dialog', (
     tester,

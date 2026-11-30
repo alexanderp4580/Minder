@@ -1,49 +1,85 @@
 #!/usr/bin/env python3
-"""Run the real model on the Board rules: an undated task stays undated, "start it" sets in_progress, "reopen it" sets open.
+"""Run the real model on the Board rules through chat.
+
+Scenarios: an undated task stays undated, "I started on it" sets in_progress and "put it back"
+sets open; with three tasks, part of a title picks the right one; with two similar tasks the
+agent asks instead of guessing, and the answer and "I finished it" move the chosen task.
 
 Needs .local/minder (built server) and OPENROUTER_MINDER_TOKEN, for example
 `tokencrypt run --with openrouter_minder_token -- toolchain/real-model-board-check [runs]`.
 Uses a temporary database. The key never leaves the server process."""
-import json, os, socket, subprocess, sys, tempfile, time, urllib.request
+import json
+import os
+import re
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
 
 def free_port():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         return sock.getsockname()[1]
 
+
 class Client:
     def __init__(self, base):
         self.base = base
+
     def call(self, method, path, body=None):
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(self.base + path, data=data, method=method, headers={'Content-Type': 'application/json'})
         with urllib.request.urlopen(request, timeout=120) as reply:
             return json.load(reply)
-    def previews(self):
-        return [e for e in self.call('GET', '/v1/chat?after=0&limit=200') if e['kind'] == 'preview']
-    def ask(self, text, expect_preview=True):
-        before = len(self.previews())
+
+    def entries(self):
+        return self.call('GET', '/v1/chat?after=0&limit=200')
+
+    def send(self, text):
+        """Sends a message and returns the entries Minder added in reply."""
+        before = len(self.entries())
         self.call('POST', '/v1/chat/messages', {'text': text})
         deadline = time.time() + 150
         while time.time() < deadline:
-            previews = self.previews()
-            if len(previews) > before:
-                return previews[-1]['change']
+            new = self.entries()[before:]
+            if any(e['kind'] != 'user' for e in new):
+                time.sleep(2)
+                return self.entries()[before:]
             time.sleep(1)
-        tail = [(e['kind'], e['text'][:300]) for e in self.call('GET', '/v1/chat?after=0&limit=200')][-4:]
-        raise AssertionError(f'No preview for: {text}. Latest entries: {tail}')
+        raise AssertionError(f'No reply to: {text}')
+
+    def ask(self, text):
+        new = self.send(text)
+        previews = [e for e in new if e['kind'] == 'preview']
+        assert previews, f'No preview for: {text}. Reply: {[(e["kind"], e["text"][:200]) for e in new]}'
+        return previews[-1]['change']
+
+    def add(self, title):
+        return self.call('POST', '/v1/items', {'title': title})
+
     def confirm(self, change):
         self.call('POST', f"/v1/changes/{change['id']}/confirm")
+
     def board(self):
         return self.call('GET', '/v1/board')
+
 
 def field(change, name):
     return next((f for f in change['fields'] if f['name'] == name), None)
 
-def one_run(client):
+
+def titles(column):
+    return [i['title'] for i in column]
+
+
+def undated_task(client):
     change = client.ask('Add a task: call the plumber about the leaking tap.')
     assert change['action'] == 'create_item', change
     for dated in ('due_at', 'start_at', 'due_date', 'start_date'):
@@ -65,52 +101,78 @@ def one_run(client):
     board = client.board()
     assert len(board['open']) == 1 and not board['in_progress'], board
 
+
+def part_of_a_title(client):
+    for title in ('Book the dentist call', 'Renew the passport', 'Clean the gutters'):
+        client.add(title)
+    change = client.ask('I started the dentist call.')
+    status = field(change, 'status')
+    assert change['item_title'] == 'Book the dentist call' and status and status['new'] == 'in_progress', change
+    client.confirm(change)
+    assert titles(client.board()['in_progress']) == ['Book the dentist call'], client.board()
+
+
+def similar_tasks(client):
+    client.add('Call the plumber about the tap')
+    client.add('Call the plumber about the boiler')
+    reply = client.send('I started the plumber call.')
+    assert not [e for e in reply if e['kind'] == 'preview'], f'The agent guessed: {reply}'
+    change = client.ask('The boiler one.')
+    status = field(change, 'status')
+    assert change['item_title'] == 'Call the plumber about the boiler' and status and status['new'] == 'in_progress', change
+    client.confirm(change)
+    change = client.ask('I finished it.')
+    status = field(change, 'status')
+    assert change['item_title'] == 'Call the plumber about the boiler' and status and status['new'] == 'done', change
+    client.confirm(change)
+    board = client.board()
+    assert titles(board['done']) == ['Call the plumber about the boiler'], board
+    assert titles(board['open']) == ['Call the plumber about the tap'], board
+
+
+SCENARIOS = (undated_task, part_of_a_title, similar_tasks)
+
+
+def run(scenario, directory):
+    port = free_port()
+    env = {k: v for k, v in os.environ.items() if k not in ('OPENROUTER_MINDER_TOKEN', 'OPENROUTER_URL')}
+    env.update(OPENROUTER_API_KEY=os.environ['OPENROUTER_MINDER_TOKEN'], ENV='test', AUTH_MODE='dev',
+               DATABASE_PATH=directory + '/db', LISTEN_ADDR=f'127.0.0.1:{port}', MONTHLY_LIMIT_EUR='5')
+    with open(directory + '/server.log', 'w') as log:
+        server = subprocess.Popen([str(ROOT / '.local/minder')], cwd=ROOT, env=env, stdout=log, stderr=log)
+        try:
+            base = f'http://127.0.0.1:{port}'
+            for _ in range(100):
+                try:
+                    urllib.request.urlopen(base + '/v1/health', timeout=1).close()
+                    break
+                except OSError:
+                    time.sleep(.1)
+            else:
+                raise RuntimeError('Local server did not start')
+            scenario(Client(base))
+        finally:
+            server.terminate()
+            server.wait(timeout=10)
+    usage = [json.loads(b) for b, in sqlite3.connect(directory + '/db').execute('select body from usage')]
+    cached = [int(v) for v in re.findall(r'cached_tokens=(\d+)', Path(directory, 'server.log').read_text())]
+    return {'model_calls': len(usage), 'cost_usd': round(sum(u['cost_usd'] for u in usage), 4), 'cached_tokens': cached}
+
+
 def main():
     runs = int(sys.argv[1]) if len(sys.argv) > 1 else 1
-    key = os.environ['OPENROUTER_MINDER_TOKEN']
     results, failures = [], []
     for n in range(runs):
-        with tempfile.TemporaryDirectory(prefix='minder-real-board-') as directory:
-            port = free_port()
-            env = {k: v for k, v in os.environ.items() if k not in ('OPENROUTER_MINDER_TOKEN', 'OPENROUTER_URL')}
-            env.update(OPENROUTER_API_KEY=key, ENV='test', AUTH_MODE='dev', DATABASE_PATH=directory + '/db', LISTEN_ADDR=f'127.0.0.1:{port}', MONTHLY_LIMIT_EUR='5', AGENT_TRACE_DIR=directory + '/trace', AGENT_TRACE_UNTIL=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 3600)))
-            with open(directory + '/server.log', 'w') as log:
-                server = subprocess.Popen([str(ROOT / '.local/minder')], cwd=ROOT, env=env, stdout=log, stderr=log)
+        for scenario in SCENARIOS:
+            with tempfile.TemporaryDirectory(prefix='minder-real-board-') as directory:
                 try:
-                    base = f'http://127.0.0.1:{port}'
-                    for _ in range(100):
-                        try:
-                            urllib.request.urlopen(base + '/v1/health', timeout=1).close()
-                            break
-                        except OSError:
-                            time.sleep(.1)
-                    else:
-                        raise RuntimeError('Local server did not start')
-                    try:
-                        one_run(Client(base))
-                    except AssertionError as failure:
-                        print('FAIL run', n + 1, str(failure)[:500], file=sys.stderr)
-                        if os.environ.get('BOARD_CHECK_TRACE'):
-                            import shutil
-                            shutil.rmtree('/tmp/board-trace', ignore_errors=True)
-                            shutil.copytree(directory + '/trace', '/tmp/board-trace')
-                            for f in sorted(Path(directory, 'trace').glob('*.json')):
-                                text = f.read_text()
-                                if 'expected_version' in text:
-                                    print(f.name, [text[i - 60:i + 40] for i in range(len(text)) if text.startswith('expected_version', i)][:6])
-                            print(Path(directory, 'server.log').read_text()[-1800:])
-                        failures.append(n + 1)
-                        continue
-                    import sqlite3
-                    usage = [json.loads(b) for b, in sqlite3.connect(directory + '/db').execute('select body from usage')]
-                    import re
-                    cached = [int(v) for v in re.findall(r'cached_tokens=(\d+)', Path(directory, 'server.log').read_text())]
-                    prompt = [int(v) for v in re.findall(r'prompt_tokens=(\d+)', Path(directory, 'server.log').read_text())]
-                    results.append({'run': n + 1, 'model_calls': len(usage), 'cost_usd': round(sum(u['cost_usd'] for u in usage), 4), 'prompt_tokens': prompt, 'cached_tokens': cached})
-                finally:
-                    server.terminate()
-                    server.wait(timeout=10)
-    print(json.dumps({'passed_runs': len(results), 'failed_runs': failures, 'runs': results}))
+                    results.append({'run': n + 1, 'scenario': scenario.__name__, **run(scenario, directory)})
+                except AssertionError as failure:
+                    print('FAIL run', n + 1, scenario.__name__, str(failure)[:500], file=sys.stderr)
+                    failures.append(f'{n + 1}:{scenario.__name__}')
+    print(json.dumps({'passed': len(results), 'failed': failures, 'runs': results}))
     sys.exit(1 if failures else 0)
 
-main()
+
+if __name__ == '__main__':
+    main()

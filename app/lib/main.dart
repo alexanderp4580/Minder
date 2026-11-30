@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'application/background_action.dart';
-import 'application/board_chat_sync.dart';
+import 'ui/board_sync.dart';
 import 'application/board_controller.dart';
 import 'application/calendar_controller.dart';
 import 'application/chat_controller.dart';
@@ -85,8 +85,8 @@ final boardProvider = Provider<BoardController>((ref) {
   final api = ref.watch(apiProvider);
   final controller = BoardController(BoardApi(api.request, api));
   final chat = ref.watch(chatProvider);
-  final sync = BoardChatSync(
-    source: chat,
+  final sync = BoardSync(
+    chat: chat,
     cursor: () => chat.cursor,
     board: controller,
   );

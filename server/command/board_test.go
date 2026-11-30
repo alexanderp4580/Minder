@@ -336,3 +336,120 @@ func TestAPreviewSaysWhenAnEditMovesATaskBetweenBoardAndCalendar(t *testing.T) {
 		t.Fatalf("clearing the date reported %+v", back)
 	}
 }
+
+func TestRestoreTaskPutsADoneTaskBackWhereItWas(t *testing.T) {
+	c, s := setup(t)
+	item := addTask(t, c, "Call plumber")
+	done, _ := c.MoveTask(item.ID, item.Version, "done")
+	original := done.CompletedAt
+	reopened, err := c.MoveTask(done.ID, done.Version, "open")
+	if err != nil || reopened.CompletedAt != "" {
+		t.Fatal(reopened, err)
+	}
+	restored, err := c.RestoreTask(reopened.ID, reopened.Version, "done", original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.CompletedAt != original || restored.Status != "done" || restored.Version != reopened.Version+1 {
+		t.Fatalf("%+v", restored)
+	}
+	stored, _ := s.Items()
+	if stored[0].CompletedAt != original {
+		t.Fatal("the completion time was not stored")
+	}
+	var invalid *domain.Invalid
+	for name, tc := range map[string]struct {
+		status domain.ItemStatus
+		at     string
+	}{
+		"not done":        {"open", original},
+		"not a time":      {"done", "yesterday"},
+		"in the future":   {"done", time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339Nano)},
+		"before creation": {"done", "2000-01-01T00:00:00Z"},
+	} {
+		if _, err = c.RestoreTask(restored.ID, restored.Version, tc.status, tc.at); !errors.As(err, &invalid) {
+			t.Fatalf("%s accepted: %v", name, err)
+		}
+	}
+	if _, err = c.RestoreTask(restored.ID, restored.Version+1, "done", original); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal("stale version", err)
+	}
+}
+
+func TestEditTaskChangesTitleNotesAndPriorityWithoutChat(t *testing.T) {
+	c, s := setup(t)
+	item := addTask(t, c, "Call plumber")
+	title, notes, priority := "Call the plumber about the tap", "Ask for two quotes", 2
+	edited, err := c.EditTask(item.ID, item.Version, domain.TaskEdit{Title: &title, Notes: &notes, Priority: &priority})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edited.Title != title || edited.Notes != notes || edited.Priority != 2 || edited.Version != item.Version+1 {
+		t.Fatalf("%+v", edited)
+	}
+	if chatEntries(t, s) != 0 {
+		t.Fatal("an edit wrote chat entries")
+	}
+	if n, _ := s.AuditCount(); n != 2 {
+		t.Fatalf("audit rows = %d", n)
+	}
+	// Omitted fields stay; an empty note and priority zero clear.
+	none, empty := 0, ""
+	cleared, err := c.EditTask(edited.ID, edited.Version, domain.TaskEdit{Notes: &empty, Priority: &none})
+	if err != nil || cleared.Title != title || cleared.Notes != "" || cleared.Priority != 0 {
+		t.Fatal(cleared, err)
+	}
+}
+
+func TestEditTaskRefusesBadInputStaleVersionAndCalendarItems(t *testing.T) {
+	c, s := setup(t)
+	item := addTask(t, c, "Call plumber")
+	var invalid *domain.Invalid
+	blank, long, bad := "  ", strings.Repeat("x", 201), 9
+	for name, edit := range map[string]domain.TaskEdit{
+		"nothing to change": {},
+		"blank title":       {Title: &blank},
+		"long title":        {Title: &long},
+		"priority too high": {Priority: &bad},
+	} {
+		if _, err := c.EditTask(item.ID, item.Version, edit); !errors.As(err, &invalid) {
+			t.Fatalf("%s accepted: %v", name, err)
+		}
+	}
+	title := "New"
+	if _, err := c.EditTask(item.ID, item.Version+1, domain.TaskEdit{Title: &title}); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal("stale version", err)
+	}
+	if _, err := c.EditTask("missing", 1, domain.TaskEdit{Title: &title}); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatal("missing item", err)
+	}
+	p, _ := c.Preview(domain.Proposal{Action: "create_item", Title: "Dentist", DueAt: "2026-12-01T10:00:00+01:00"})
+	c.Confirm(p.Change.ID)
+	items, _ := s.Items()
+	for _, i := range items {
+		if i.Title == "Dentist" {
+			if _, err := c.EditTask(i.ID, i.Version, domain.TaskEdit{Title: &title}); !errors.As(err, &invalid) || !strings.Contains(invalid.Message, "calendar") {
+				t.Fatal("calendar item edited", err)
+			}
+		}
+	}
+}
+
+func TestEditsAreLoggedByFieldNameNotContent(t *testing.T) {
+	logs := capture(t)
+	c, _ := setup(t)
+	item := addTask(t, c, "PRIVATEPLUMBER")
+	title := "PRIVATENEWTITLE"
+	if _, err := c.EditTask(item.ID, item.Version, domain.TaskEdit{Title: &title}); err != nil {
+		t.Fatal(err)
+	}
+	edited := first(logs(), "board item edited")
+	if edited == nil || edited["fields"] != "title" {
+		t.Fatal(edited)
+	}
+	for _, r := range logs() {
+		if strings.Contains(strings.ToLower(toJSON(r)), "private") {
+			t.Fatal("content logged", r)
+		}
+	}
+}

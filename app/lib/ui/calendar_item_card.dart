@@ -112,7 +112,7 @@ class _CalendarItemCardState extends State<CalendarItemCard> {
                     context: context,
                     barrierDismissible: false,
                     builder: (_) => ItemDeleteDialog(
-                      controller: widget.controller,
+                      deletion: widget.controller,
                       item: item,
                     ),
                   ),

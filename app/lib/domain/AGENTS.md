@@ -25,7 +25,7 @@ Capture/source values and repository methods are typed; dates without times stay
 
 Closed value sets are enhanced enums that implement `WireValue` (`wire_value.dart`): `ItemStatus`, `ItemKind`, `ItemColor`, `LocationKind`, `DateEnd` (item.dart), `EntryKind`, `ChangeState`, `ChangeAction` (entry.dart), `CaptureStatus`, `CandidateState`, `SourceKind` (capture.dart). Each member carries the server's spelling; `fromWire` returns null for an unknown one. `ReminderState` is the client's reading of a firing (active, superseded, cancelled, handled). `calendar_period.dart` owns `CalendarView`, `periodRange`, `periodDays`, `periodOffset`, `stepSelected`, `weekStart` and `monthGridStart`; `calendar_layout.dart` owns `isAllDay`, `layoutDay` (blocks as tall as their time and at least `minBlockMinutes` 25, overlap columns), `assignLanes` and `openingMinute`.
 
-`Board` groups tasks into `open`, `inProgress` and `done` lists in the server's order; `boardStatuses` lists the three board statuses and `ItemStatus.column` names their columns (To pick up, In progress, Done). `ItemDeletion` (preview, Confirm, Keep) is shared by `ItemRepository` and `BoardRepository`; `BoardRepository` loads the board, adds a task and moves a task. `RepositoryFailure.conflict` marks a 409.
+`Board` groups tasks into `open`, `inProgress` and `done` lists in the server's order; `boardStatuses` lists the three board statuses and `ItemStatus.column` names their columns (To pick up, In progress, Done). `ItemDeletion` (preview, Confirm, Keep) is shared by `ItemRepository` and `BoardRepository`; `BoardRepository` loads the board, adds, moves and edits a task; moves can restore a prior completion time. `RepositoryFailure.conflict` marks a 409.
 
 # Work Guidance
 

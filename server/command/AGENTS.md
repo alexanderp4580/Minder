@@ -35,6 +35,8 @@ A review patch targets a source: an email's capture, or pasted text (a chat sour
 
 Agent proposals (`update_item`, `complete_item`, `cancel_item`, `delete_item`) expect the item's current stored version: `useCurrentVersion` overwrites the version the model sent before the preview, in the same transaction. The model names the item and need not echo a version. The preview records the item as it was and Confirm refuses the change if the item changed after that. Owner routes (calendar delete and colour, board moves) still require the client's version. An unknown item ID still fails with not found.
 
+`EditTask` validates board membership and version, changes title, notes or priority, and uses `saveItem`. `RestoreTask` restores a completion time within the task's lifetime when Undo returns it to Done. `item_write.go` owns shared item writes and expired-reminder clearing; `placement.go` owns placement preview fields.
+
 # Work Guidance
 
 Write failing behaviour tests before fixes. Preserve current wire and database contracts.

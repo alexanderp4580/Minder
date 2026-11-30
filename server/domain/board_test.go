@@ -124,16 +124,16 @@ func TestBoardOrdersByRealTimeNotTimestampText(t *testing.T) {
 func TestPlacementNamesWhereAnItemAppears(t *testing.T) {
 	for name, tc := range map[string]struct {
 		item Item
-		want string
+		want Place
 	}{
-		"undated task":  {task("a", "open", nil), "Board"},
-		"done task":     {task("a", "done", nil), "Board"},
-		"due time":      {task("a", "open", func(i *Item) { i.DueAt = "2026-11-20T10:00:00Z" }), "Calendar"},
-		"start date":    {task("a", "in_progress", func(i *Item) { i.StartDate = "2026-11-20" }), "Calendar"},
-		"recurring":     {task("a", "open", func(i *Item) { i.Recurrence = &Recurrence{} }), "Calendar"},
-		"event":         {task("a", "open", func(i *Item) { i.Kind = "event" }), "Calendar"},
-		"cancelled":     {task("a", "cancelled", nil), ""},
-		"cancelled due": {task("a", "cancelled", func(i *Item) { i.DueAt = "2026-11-20T10:00:00Z" }), ""},
+		"undated task":  {task("a", ItemOpen, nil), PlaceBoard},
+		"done task":     {task("a", ItemDone, nil), PlaceBoard},
+		"due time":      {task("a", ItemOpen, func(i *Item) { i.DueAt = "2026-11-20T10:00:00Z" }), PlaceCalendar},
+		"start date":    {task("a", ItemInProgress, func(i *Item) { i.StartDate = "2026-11-20" }), PlaceCalendar},
+		"recurring":     {task("a", ItemOpen, func(i *Item) { i.Recurrence = &Recurrence{} }), PlaceCalendar},
+		"event":         {task("a", ItemOpen, func(i *Item) { i.Kind = "event" }), PlaceCalendar},
+		"cancelled":     {task("a", ItemCancelled, nil), PlaceNone},
+		"cancelled due": {task("a", ItemCancelled, func(i *Item) { i.DueAt = "2026-11-20T10:00:00Z" }), PlaceNone},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := Placement(tc.item); got != tc.want {

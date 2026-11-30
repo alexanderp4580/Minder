@@ -131,4 +131,53 @@ void main() {
       }
     },
   );
+
+  test(
+    'moveTask sends the completion time only when asked to restore one',
+    () async {
+      final bodies = <Map<String, dynamic>>[];
+      final api = ChatApi(
+        'https://test',
+        client: MockClient((request) async {
+          bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return http.Response(jsonEncode(task('a', 'done', version: 4)), 200);
+        }),
+      );
+      addTearDown(api.close);
+      final board = BoardApi(api.request, api);
+      final item = itemFromJson(task('a', 'open', version: 3));
+      await board.moveTask(item, ItemStatus.done);
+      await board.moveTask(
+        item,
+        ItemStatus.done,
+        completedAt: DateTime.utc(2026, 11, 10, 9, 30, 0, 250),
+      );
+      expect(bodies[0].containsKey('completed_at'), isFalse);
+      expect(bodies[1]['completed_at'], '2026-11-10T09:30:00.250Z');
+    },
+  );
+
+  test('editTask posts only the fields that change', () async {
+    late http.Request seen;
+    final api = ChatApi(
+      'https://test',
+      client: MockClient((request) async {
+        seen = request;
+        return http.Response(jsonEncode(task('a', 'open', version: 2)), 200);
+      }),
+    );
+    addTearDown(api.close);
+    final board = BoardApi(api.request, api);
+    await board.editTask(
+      itemFromJson(task('a', 'open', version: 1)),
+      title: 'New',
+      priority: 0,
+    );
+    expect(seen.url.path, '/v1/items/a/edit');
+    expect(jsonDecode(seen.body), {
+      'expected_version': 1,
+      'title': 'New',
+      'priority': 0,
+    });
+  });
 }

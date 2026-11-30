@@ -21,6 +21,8 @@ import (
 const maxOutputTokens = 100000
 
 type Client struct {
+	// Cache is the prompt-cache mode: "off", "5m" (the default) or "1h".
+	Cache           string
 	Key, Model, URL string
 	Client          *http.Client
 	Trace           *Trace
@@ -52,7 +54,7 @@ func (m *Client) Complete(ctx context.Context, messages []assistant.Message) (re
 		url = "https://openrouter.ai/api/v1/chat/completions"
 	}
 	selectedTools := toolsFor(purposeOf(messages))
-	payload := map[string]any{"model": model, "messages": messages, "tools": selectedTools, "max_tokens": maxOutputTokens, "usage": map[string]bool{"include": true}}
+	payload := map[string]any{"model": model, "messages": m.withCacheMode(messages), "tools": selectedTools, "max_tokens": maxOutputTokens, "usage": map[string]bool{"include": true}}
 	b, _ := json.Marshal(payload)
 	m.Trace.record(ctx, callID, "request", map[string]any{"body": string(b)})
 	started := time.Now()
@@ -280,4 +282,22 @@ func sourceTools() []any {
 func cachedTokens(usage map[string]any) any {
 	details, _ := usage["prompt_tokens_details"].(map[string]any)
 	return details["cached_tokens"]
+}
+
+// withCacheMode applies the prompt-cache mode to a copy of the messages. "off" sends no
+// breakpoints, "1h" asks for a one-hour entry, and "" or "5m" keep the provider default of five
+// minutes. The caller's messages are not changed.
+func (m *Client) withCacheMode(messages []assistant.Message) []assistant.Message {
+	if m.Cache == "" || m.Cache == "5m" {
+		return messages
+	}
+	out := append([]assistant.Message(nil), messages...)
+	for i := range out {
+		if m.Cache == "off" {
+			out[i].CachePrefix, out[i].Cache = 0, false
+		} else {
+			out[i].CacheTTL = m.Cache
+		}
+	}
+	return out
 }

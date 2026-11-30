@@ -36,6 +36,8 @@ type Commands interface {
 	Undo(string) (domain.Entry, error)
 	AddTask(string) (domain.Item, error)
 	MoveTask(id string, version int, status domain.ItemStatus) (domain.Item, error)
+	RestoreTask(id string, version int, status domain.ItemStatus, completedAt string) (domain.Item, error)
+	EditTask(id string, version int, edit domain.TaskEdit) (domain.Item, error)
 }
 type Messages interface {
 	Accept(string) (conversation.Accepted, error)
@@ -92,6 +94,7 @@ func New(s Queries, c Commands, messages Messages, reminders ReminderActions, v 
 	m.HandleFunc("GET /v1/board", srv.board)
 	m.HandleFunc("POST /v1/items", srv.addTask)
 	m.HandleFunc("POST /v1/items/{id}/status", srv.moveTask)
+	m.HandleFunc("POST /v1/items/{id}/edit", srv.editTask)
 	m.HandleFunc("POST /v1/items/{id}/delete", srv.deleteItem)
 	m.HandleFunc("POST /v1/items/{id}/color", srv.itemColor)
 	m.HandleFunc("POST /v1/changes/{id}/color", srv.changeColor)

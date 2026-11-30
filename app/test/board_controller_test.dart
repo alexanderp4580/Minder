@@ -91,6 +91,57 @@ void main() {
     expect(c.lastMove, isNull);
   });
 
+  test('loading ends when a newer reload supersedes a slow load', () async {
+    await c.load();
+    final gate = Completer<void>();
+    repo.boardGate = gate;
+    final slow = c.load();
+    await Future<void>.delayed(Duration.zero);
+    expect(c.loading, isTrue);
+    await c.move(c.board.open.single, ItemStatus.inProgress);
+    gate.complete();
+    await slow;
+    expect(c.loading, isFalse, reason: 'the progress bar would stay on');
+  });
+
+  test('two loads in flight keep loading on until the last one ends', () async {
+    await c.load();
+    final first = Completer<void>(), second = Completer<void>();
+    repo.boardGate = first;
+    final a = c.load();
+    await Future<void>.delayed(Duration.zero);
+    repo.boardGate = second;
+    final b = c.load();
+    await Future<void>.delayed(Duration.zero);
+    first.complete();
+    await a;
+    expect(c.loading, isTrue, reason: 'the newer load is still running');
+    second.complete();
+    await b;
+    expect(c.loading, isFalse);
+  });
+
+  test('only a failed load can be retried', () async {
+    repo.failNext = const RepositoryFailure(
+      'Check your connection.',
+      transport: true,
+    );
+    await c.load();
+    expect(c.error, isNotNull);
+    expect(c.canRetry, isTrue);
+    await c.load();
+    expect(c.canRetry, isFalse);
+    repo.failNext = const RepositoryFailure(
+      'Use a title with 1 to 200 characters.',
+    );
+    await c.add('x');
+    expect(c.error, isNotNull);
+    expect(c.canRetry, isFalse, reason: 'a reload does not retry an add');
+    repo.failNext = const RepositoryFailure('This task is on the calendar.');
+    await c.move(c.board.open.single, ItemStatus.done);
+    expect(c.canRetry, isFalse);
+  });
+
   test('a slow earlier load cannot overwrite a newer board', () async {
     await c.load();
     final gate = Completer<void>();
@@ -152,10 +203,10 @@ void main() {
   test('delete confirms through the repository and reloads', () async {
     await c.load();
     final before = repo.loads;
-    await c.confirmDelete('change');
+    await c.confirm('change');
     expect(repo.calls, contains('confirm change'));
     expect(repo.loads, before + 1);
-    await c.discardDelete('change');
+    await c.discard('change');
     expect(repo.calls, contains('discard change'));
   });
 
@@ -167,5 +218,69 @@ void main() {
     late.dispose();
     repo.gate!.complete();
     await f;
+  });
+
+  test(
+    'Undo of a Reopen puts the task back in Done with its old completion time',
+    () async {
+      repo.items[2] = task(
+        'c',
+        'done',
+        completedAt: '2026-11-10T09:30:00.250Z',
+      );
+      await c.load();
+      final done = c.board.done.single;
+      expect(
+        done.completedAt!.toUtc(),
+        DateTime.utc(2026, 11, 10, 9, 30, 0, 250),
+      );
+      await c.move(done, ItemStatus.open);
+      await c.undoMove();
+      expect(
+        repo.calls,
+        contains('move c done v2 at 2026-11-10T09:30:00.250Z'),
+      );
+      expect(
+        c.board.done.single.completedAt!.toUtc(),
+        DateTime.utc(2026, 11, 10, 9, 30, 0, 250),
+      );
+    },
+  );
+
+  test('Undo of any other move sends no completion time', () async {
+    await c.load();
+    await c.move(c.board.open.single, ItemStatus.inProgress);
+    await c.undoMove();
+    expect(repo.calls.where((x) => x.contains(' at ')), isEmpty);
+  });
+
+  test(
+    'edit saves the change and reloads; a conflict explains itself',
+    () async {
+      await c.load();
+      final item = c.board.open.single;
+      expect(
+        await c.edit(item, title: 'Call the plumber', priority: 2),
+        isTrue,
+      );
+      expect(
+        repo.calls,
+        contains('edit a title=Call the plumber notes=null priority=2 v1'),
+      );
+      expect(c.board.open.single.title, 'Call the plumber');
+      expect(c.busy, isEmpty);
+      expect(await c.edit(item, title: 'stale'), isFalse);
+      expect(c.error, 'This task changed. The board is updated.');
+    },
+  );
+
+  test('a failed edit keeps the board and shows the server message', () async {
+    await c.load();
+    repo.failNext = const RepositoryFailure(
+      'Use a title with 1 to 200 characters.',
+    );
+    expect(await c.edit(c.board.open.single, title: ''), isFalse);
+    expect(c.error, 'Use a title with 1 to 200 characters.');
+    expect(c.canRetry, isFalse);
   });
 }

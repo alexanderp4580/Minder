@@ -11,6 +11,7 @@ import (
 
 type Settings struct {
 	AgentTraceDir                                 string
+	PromptCache                                   string
 	AgentTraceUntil                               time.Time
 	Email                                         EmailSettings
 	DatabasePath, WebDir, BrandDir, ListenAddr    string
@@ -51,6 +52,11 @@ func Load(getenv func(string) string) (Settings, error) {
 	}
 	if environment == "production" && cfg.SerperEndpoint != "" && cfg.SerperEndpoint != "https://google.serper.dev" {
 		return Settings{}, fmt.Errorf("SERPER_URL cannot override the production endpoint")
+	}
+	switch cfg.PromptCache = value("PROMPT_CACHE", "off"); cfg.PromptCache {
+	case "off", "5m", "1h":
+	default:
+		return Settings{}, fmt.Errorf("PROMPT_CACHE must be off, 5m or 1h")
 	}
 	var err error
 	cfg.AgentTraceDir = getenv("AGENT_TRACE_DIR")

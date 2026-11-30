@@ -1,6 +1,18 @@
 # Handoff
 
-State on 2026-11-30. Production runs `22f928f` from `main` (calendar pager; app 0.15.2+45): Coolify deployment `yle5qu3idgtge0bzllyyymjx`, finished, running:healthy, schema 6, no migration, no warnings or errors at startup. Rollback pin: `501667a`. `main` holds all merged work. The unfinished board clean-up from 2026-11-16 (tickets BRD-01 to BRD-18) is not in `main`; a copy is in `.local/archive/board-cleanup-2026-11-16`.
+State on 2026-11-30. At local release verification, production ran `22f928f` from `main` (calendar pager; 0.15.2+45), Coolify deployment `yle5qu3idgtge0bzllyyymjx`, running:healthy, schema 6. The board cleanup is prepared as app 0.16.0+47. The owner explicitly requested its APK and all work merged into clean `main`.
+
+## Board cleanup (0.16.0+47)
+
+BRD-01 through BRD-18 have recorded outcomes: 17 Done and BRD-17 Won't fix. The release restores the archived cleanup onto the current calendar code, fixes the Flutter lifecycle layer boundary, and prevents unchanged task forms sending empty edits. It adds task editing, resume refresh, completion-time restoration on Undo, correct Retry behavior, explanatory footers and smaller board widgets. No schema change.
+
+`toolchain/check` exited 0 (330 Flutter tests, Go race/vet, formatting, architecture and DOX). All six compiled-web browser scenarios passed; the reminder scenario passed on rerun after one timeout. The final Board browser scenario passed after the dialog fix. Real model: preparation 3/3, multi-proposal 3/3, expanded board 9/9. The final server with default caching disabled also passed the three board scenarios (3/3, $0.0130) and preparation (1/1, nine calls, $0.0247). Preparation fixtures now stay in the future. Isolated cache measurements showed about 25% overhead for sparse five-minute use; `PROMPT_CACHE` defaults to `off`, with `5m` and `1h` opt-ins. Production has no cache-mode override.
+
+Disposable Android 15 x64 emulator: native keyboard add, Start, Undo, Done, Reopen, refresh after a background change, navigation and Undo dismissal passed. The reusable check is `toolchain/android-board-check.py`. Physical-phone review remains unverified.
+
+Release APK `.local/artifacts/Minder-0.16.0-arm64.apk`: 19,751,954 bytes, version code 2047, package `io.liveleds.minder`, arm64 only, signature verified and matching 0.15.2. SHA-256 `d338f2b74df25ad4bcabdb88740be44f4e7aa1702f673970b6ca7a63c0183986`. Its compiled API address is production, with no emulator address.
+
+Evidence: [board cleanup](docs/evidence/board-cleanup.md), [tickets](docs/tickets/AGENTS.md). Original older worktree edits are preserved in a named Git stash and the existing private archive; the completed version is this release.
 
 ## Calendar fixes (0.15.1 to 0.15.3)
 

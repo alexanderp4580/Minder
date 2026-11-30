@@ -23,6 +23,8 @@ Item and review tool schemas expose phone, email, website and booking_reference 
 
 `propose_update`, `propose_complete`, `propose_cancel` and `propose_delete` require only `item_id`; `expected_version` is optional and the server uses the current version. Item and review tool schemas expose `status` (`open` or `in_progress`). Done and cancelled keep `propose_complete` and `propose_cancel`.
 
+The client applies the configured cache mode to a copy of each request: `off` removes breakpoints, `5m` uses the provider TTL default, and `1h` adds `ttl: "1h"`. Original messages remain unchanged.
+
 # Work Guidance
 
 Write failing behaviour tests before fixes. Preserve current wire and database contracts.

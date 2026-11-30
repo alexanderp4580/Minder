@@ -14,6 +14,7 @@ Item task(
   int priority = 0,
   String list = '',
   String notes = '',
+  String completedAt = '',
 }) => itemFromJson({
   'id': id,
   'title': title.isEmpty ? 'Task $id' : title,
@@ -22,6 +23,7 @@ Item task(
   'priority': priority,
   'list': list,
   'notes': notes,
+  if (completedAt.isNotEmpty) 'completed_at': completedAt,
 });
 
 class FakeBoard implements BoardRepository {
@@ -70,8 +72,15 @@ class FakeBoard implements BoardRepository {
   }
 
   @override
-  Future<Item> moveTask(Item item, ItemStatus status) async {
-    calls.add('move ${item.id} ${status.wire} v${item.version}');
+  Future<Item> moveTask(
+    Item item,
+    ItemStatus status, {
+    DateTime? completedAt,
+  }) async {
+    calls.add(
+      'move ${item.id} ${status.wire} v${item.version}'
+      '${completedAt == null ? '' : ' at ${completedAt.toUtc().toIso8601String()}'}',
+    );
     await gate?.future;
     _maybeFail();
     final i = items.indexWhere((x) => x.id == item.id);
@@ -81,7 +90,45 @@ class FakeBoard implements BoardRepository {
         conflict: true,
       );
     }
-    items[i] = task(item.id, status.wire, version: item.version + 1);
+    items[i] = task(
+      item.id,
+      status.wire,
+      version: item.version + 1,
+      completedAt: status == ItemStatus.done
+          ? (completedAt ?? DateTime.utc(2026, 11, 16, 12))
+                .toUtc()
+                .toIso8601String()
+          : '',
+    );
+    return items[i];
+  }
+
+  @override
+  Future<Item> editTask(
+    Item item, {
+    String? title,
+    String? notes,
+    int? priority,
+  }) async {
+    calls.add(
+      'edit ${item.id} title=$title notes=$notes priority=$priority v${item.version}',
+    );
+    _maybeFail();
+    final i = items.indexWhere((x) => x.id == item.id);
+    if (items[i].version != item.version) {
+      throw const RepositoryFailure(
+        'The item changed. Request a new preview.',
+        conflict: true,
+      );
+    }
+    items[i] = task(
+      item.id,
+      item.status.wire,
+      version: item.version + 1,
+      title: title ?? item.title,
+      notes: notes ?? item.notes,
+      priority: priority ?? item.priority,
+    );
     return items[i];
   }
 

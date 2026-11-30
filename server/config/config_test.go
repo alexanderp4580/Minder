@@ -154,3 +154,25 @@ func TestSerperSettings(t *testing.T) {
 		t.Fatalf("test override %v", err)
 	}
 }
+
+func TestPromptCacheSetting(t *testing.T) {
+	load := func(value string) (Settings, error) {
+		return Load(func(key string) string {
+			if key == "PROMPT_CACHE" {
+				return value
+			}
+			return ""
+		})
+	}
+	for _, tc := range []struct{ in, want string }{{"", "off"}, {"5m", "5m"}, {"1h", "1h"}, {"off", "off"}} {
+		got, err := load(tc.in)
+		if err != nil || got.PromptCache != tc.want {
+			t.Fatalf("PROMPT_CACHE=%q: %q, %v", tc.in, got.PromptCache, err)
+		}
+	}
+	for _, bad := range []string{"on", "2h", "5M", "true"} {
+		if _, err := load(bad); err == nil || !strings.Contains(err.Error(), "PROMPT_CACHE") {
+			t.Fatalf("PROMPT_CACHE=%q accepted: %v", bad, err)
+		}
+	}
+}

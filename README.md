@@ -25,13 +25,14 @@ Set them in the deployment environment before starting this build. The server ha
 `CF_ISSUER` must be an HTTPS origin. Unknown `ENV` values fail startup.
 Budget and conversion settings must be finite positive numbers.
 Set `LOG_LEVEL` (debug, info, warn, error; default info) and `LOG_FORMAT` (text or json; default text). The server logs requests, state changes, model calls, push attempts and reminder events. Debug adds transactions and worker ticks. Ordinary logs exclude secrets, tokens and message text. Owner-approved temporary sensitive capture requires both `AGENT_TRACE_DIR` (an absolute private directory outside served roots) and `AGENT_TRACE_UNTIL` (an RFC3339 deadline). It includes whole original emails, parsed documents and model exchanges. Capture stops at expiry; existing private files remain for inspection and cleanup. See [logging](docs/logging.md#temporary-private-agent-traces).
+`PROMPT_CACHE` accepts `off` (default), `5m` or `1h`. Caching saves on closely spaced turns; isolated writes cost more. The owner can opt into a TTL when usage justifies it.
 The meter reserves €0.02 times the conversion rate before each call. Unknown provider costs keep that reservation.
 
 For controlled browser checks, run `python3 toolchain/model_fixture.py`, then `toolchain/local-check`.
 The fixture listens on loopback port 8181. It never runs in production.
 `local-check` starts a temporary SQLite-backed server and drives the compiled Flutter web app with Playwright.
 
-Build an installable arm64 test APK only when the owner authorizes the stopped build:
+Build an installable arm64 APK:
 
 ```sh
 toolchain/run flutter flutter build apk --release --target-platform android-arm64 --split-per-abi

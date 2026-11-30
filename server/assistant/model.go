@@ -37,6 +37,8 @@ type Message struct {
 	// CachePrefix is the length of the stable start of a system message. The model adapter
 	// marks it as a prompt-cache breakpoint, so the rules and tools are read from cache.
 	CachePrefix int `json:"-"`
+	// CacheTTL asks the provider to keep a cache entry for this long ("1h"); empty is its default.
+	CacheTTL string `json:"-"`
 	// Cache marks a prompt-cache breakpoint after this message, so a tool loop that sends the
 	// same conversation again reads it from cache.
 	Cache bool `json:"-"`
@@ -110,9 +112,10 @@ type textBlock struct {
 }
 type cacheControl struct {
 	Type string `json:"type"`
+	TTL  string `json:"ttl,omitempty"`
 }
 
-var ephemeral = &cacheControl{Type: "ephemeral"}
+func ephemeral(ttl string) *cacheControl { return &cacheControl{Type: "ephemeral", TTL: ttl} }
 
 func (m Message) MarshalJSON() ([]byte, error) {
 	content := any(m.Content)
@@ -120,9 +123,9 @@ func (m Message) MarshalJSON() ([]byte, error) {
 	case len(m.Parts) > 0:
 		content = m.Parts
 	case m.Role == RoleSystem && m.CachePrefix > 0 && m.CachePrefix < len(m.Content):
-		content = []textBlock{{Type: "text", Text: m.Content[:m.CachePrefix], CacheControl: ephemeral}, {Type: "text", Text: m.Content[m.CachePrefix:]}}
+		content = []textBlock{{Type: "text", Text: m.Content[:m.CachePrefix], CacheControl: ephemeral(m.CacheTTL)}, {Type: "text", Text: m.Content[m.CachePrefix:]}}
 	case m.Cache && m.Content != "":
-		content = []textBlock{{Type: "text", Text: m.Content, CacheControl: ephemeral}}
+		content = []textBlock{{Type: "text", Text: m.Content, CacheControl: ephemeral(m.CacheTTL)}}
 	}
 	wire := struct {
 		Role       Role       `json:"role"`

@@ -37,15 +37,24 @@ func OnBoard(i Item) bool {
 	return ValidBoardStatus(i.Status)
 }
 
-// Placement names where a live item appears: the Board, the Calendar, or "" for a cancelled item.
-func Placement(i Item) string {
+// Place is the screen a live item appears on. Its value is the word a preview shows.
+type Place string
+
+const (
+	PlaceBoard    Place = "Board"
+	PlaceCalendar Place = "Calendar"
+	PlaceNone     Place = "" // a cancelled item is on neither screen
+)
+
+// Placement names where an item appears.
+func Placement(i Item) Place {
 	if i.Status == ItemCancelled {
-		return ""
+		return PlaceNone
 	}
 	if OnBoard(i) {
-		return "Board"
+		return PlaceBoard
 	}
-	return "Calendar"
+	return PlaceCalendar
 }
 
 // doneAt is when a done task finished: its completion time, else its last update.
@@ -104,4 +113,12 @@ func BoardColumns(items []Item, now time.Time) Board {
 		b.Done = b.Done[:BoardDoneLimit]
 	}
 	return b
+}
+
+// TaskEdit is a direct edit of a board task. A nil field stays as it is; an empty Notes or a
+// zero Priority clears it.
+type TaskEdit struct {
+	Title    *string
+	Notes    *string
+	Priority *int
 }

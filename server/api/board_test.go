@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -109,5 +110,56 @@ func TestBoardWritesRequireSameOrigin(t *testing.T) {
 	h.ServeHTTP(w, r)
 	if w.Code == 201 || w.Code == 200 {
 		t.Fatal("cross-origin write accepted", w.Code)
+	}
+}
+
+func TestStatusRouteRestoresACompletionTime(t *testing.T) {
+	s, e := store.Open(filepath.Join(t.TempDir(), "db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(func() { s.Close() })
+	c := command.New(s)
+	h := testServer(t, s, c, replier{s}, nil, "")
+	item, _ := c.AddTask("Call plumber")
+	done, _ := c.MoveTask(item.ID, item.Version, "done")
+	reopened, _ := c.MoveTask(done.ID, done.Version, "open")
+	body := `{"expected_version":` + fmt.Sprint(reopened.Version) + `,"status":"done","completed_at":"` + done.CompletedAt + `"}`
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/v1/items/"+item.ID+"/status", strings.NewReader(body)))
+	var got domain.Item
+	json.Unmarshal(w.Body.Bytes(), &got)
+	if w.Code != 200 || got.CompletedAt != done.CompletedAt {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestEditRouteChangesATaskAndRejectsUnknownFields(t *testing.T) {
+	s, e := store.Open(filepath.Join(t.TempDir(), "db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(func() { s.Close() })
+	c := command.New(s)
+	h := testServer(t, s, c, replier{s}, nil, "")
+	item, _ := c.AddTask("Call plumber")
+	post := func(body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/v1/items/"+item.ID+"/edit", strings.NewReader(body)))
+		return w
+	}
+	w := post(`{"expected_version":1,"title":"Call the plumber","notes":"two quotes","priority":2}`)
+	var got domain.Item
+	json.Unmarshal(w.Body.Bytes(), &got)
+	if w.Code != 200 || got.Title != "Call the plumber" || got.Notes != "two quotes" || got.Priority != 2 || got.Version != 2 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	for _, body := range []string{`{"expected_version":2}`, `{"expected_version":2,"title":""}`, `{"expected_version":2,"status":"done"}`, `{"title":"x"}`} {
+		if w = post(body); w.Code != 400 && w.Code != 409 {
+			t.Fatal(body, w.Code)
+		}
+	}
+	if w = post(`{"expected_version":1,"title":"stale"}`); w.Code != 409 {
+		t.Fatal("stale", w.Code)
 	}
 }

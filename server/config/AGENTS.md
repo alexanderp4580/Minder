@@ -16,6 +16,8 @@ Place lookup is opt-in through SERPER_API_KEY. SERPER_URL is the Serper base URL
 
 Email capture is opt-in through EMAIL_CAPTURE_ENABLED. Validate allowed senders, recipient, source directory and base64 HMAC key without logging their values.
 
+`PROMPT_CACHE` accepts only `off` (default), `5m` and `1h`; it controls OpenRouter prompt-cache breakpoints.
+
 # Work Guidance
 
 Write failing behaviour tests before fixes. Preserve current wire and database contracts.

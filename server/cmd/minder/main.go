@@ -66,7 +66,7 @@ func run(logger *slog.Logger) error {
 	}
 	defer database.Close()
 	commands := command.New(database)
-	model := &openrouter.Client{Key: settings.ModelKey, Model: settings.Model, URL: settings.ModelEndpoint}
+	model := &openrouter.Client{Key: settings.ModelKey, Model: settings.Model, URL: settings.ModelEndpoint, Cache: settings.PromptCache}
 	model.Trace, err = openrouter.NewTrace(settings.AgentTraceDir, settings.AgentTraceUntil)
 	if err != nil {
 		return err

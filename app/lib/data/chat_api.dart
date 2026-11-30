@@ -9,17 +9,11 @@ import '../domain/failure.dart';
 import '../domain/item.dart';
 import '../domain/item_repository.dart';
 import '../domain/push_repository.dart';
+import 'api_request.dart';
 import 'wire.dart';
 import '../domain/capture.dart';
 import '../domain/capture_repository.dart';
 import 'attachment_download.dart' as downloads;
-
-/// Sends one request to the Minder server and returns the decoded JSON.
-typedef ApiRequest = Future<dynamic> Function(
-  String method,
-  String path, {
-  Object? body,
-});
 
 class ChatApi
     implements
