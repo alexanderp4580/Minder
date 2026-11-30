@@ -2,19 +2,19 @@
 
 State on 2026-11-30. Production runs `2f6a00d` from `main` (app 0.16.0+47). Coolify deployment `nfvvjgmvxwu8yvqaraup3qjd` finished; application read-back is running:healthy on that commit. No schema change. Rollback pin: `22f928f`. All release work is merged and pushed to `main`; both merged feature branches are deleted. The owner explicitly authorized completion, the APK and merging this release.
 
-## Go quality checks (feature branch)
+## Go quality checks (0.16.1+48)
 
 The owner requested completion of the Go migration and fixes on 2026-11-30. Branch `go-quality` builds on `flutter-quality` at `88ca2ca`. It adds pinned golangci-lint 2.15.0 and govulncheck 1.10.0 to `toolchain/check`, upgrades the shared runner/Docker SDK to Go 1.27.4, and updates `x/net` to 0.62.0 with `x/text` 0.43.0. No schema or API shape changes.
 
-The fixes check SQL iteration and database reads, decode malformed Firebase replies as retryable failures, record response/deadline failures, handle wrapped sentinels and check fixture operations. Extracted validation, review, preparation and MIME helpers keep production complexity at most 20. The gate fails on configured findings, tool/report errors and reachable vulnerable symbols. Details and local verification: [Go quality evidence](docs/evidence/go-quality.md), [plan](docs/superpowers/plans/2026-11-30-go-quality.md). `toolchain/check` passed with Go race/vet, zero selected lint findings, module/vulnerability checks and 334 Flutter tests. Release web and all six local browser scenarios passed. Production remains the board release above; preserve this feature branch for review.
+The fixes check SQL iteration and database reads, decode malformed Firebase replies as retryable failures, record response/deadline failures, handle wrapped sentinels and check fixture operations. Extracted validation, review, preparation and MIME helpers keep production complexity at most 20. The gate fails on configured findings, tool/report errors and reachable vulnerable symbols. Details and local verification: [Go quality evidence](docs/evidence/go-quality.md), [plan](docs/superpowers/plans/2026-11-30-go-quality.md). `toolchain/check` passed with Go race/vet, zero selected lint findings, module/vulnerability checks and 334 Flutter tests. Release web and all six local browser scenarios passed. The owner authorized merging all work, deployment, a new APK and removal of old branches. Release 0.16.1+48 is prepared for deployment.
 
-## Flutter quality checks (feature branch)
+## Flutter quality checks (0.16.1+48)
 
 The owner approved the audited lint recommendation and fixes on 2026-11-30. Branch `flutter-quality` adds curated safety rules, pinned DCL 4.4.5 and Riverpod lint 3.2.0, complexity and unused-code gates to `toolchain/check`. Runtime dependency versions stay unchanged. The existing architecture checker retains ownership of conditional imports and re-exports, with added regression cases.
 
 The cleanup types JSON boundaries, removes dead calendar values, marks intentional asynchronous calls and separates preview/parsing responsibilities. All five reviewed complexity hotspots fall below 20. Narrow documented exceptions retain conditional platform functions, three wire metadata fields and the independent auth probe.
 
-`toolchain/check` exited 0 with 334 Flutter tests, Go race/vet, architecture, DOX, formatting and the four quality stages. Release web passed. Actual seeded faults made the analyzer, complexity and both unused-code tools fail; the probes have been removed. Browser verification and details: [Flutter quality evidence](docs/evidence/flutter-quality.md). Production remains the board release above; this slice stays on its feature branch for review.
+`toolchain/check` exited 0 with 334 Flutter tests, Go race/vet, architecture, DOX, formatting and the four quality stages. Release web passed. Actual seeded faults made the analyzer, complexity and both unused-code tools fail; the probes have been removed. Browser verification and details: [Flutter quality evidence](docs/evidence/flutter-quality.md). The 0.16.1 release includes this work together with the Go checks.
 
 ## Board cleanup (0.16.0+47)
 
