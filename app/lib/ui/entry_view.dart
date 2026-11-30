@@ -7,6 +7,7 @@ import '../domain/link_launcher.dart';
 import 'format.dart';
 import 'chat_markdown.dart';
 import 'linked_text.dart';
+import 'preview_rows.dart';
 import 'tokens.dart';
 import 'capture_view.dart';
 import 'question_view.dart';
@@ -34,6 +35,12 @@ class EntryView extends StatelessWidget {
     final time =
         clock(entry.createdAt.toLocal()) +
         (entry.costEur > 0 ? ' · ${cost(entry.costEur)}' : '');
+    final padding = switch ((boxed, mine)) {
+      (false, _) => EdgeInsets.zero,
+      (true, true) => const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      _ => const EdgeInsets.all(12),
+    };
+    final background = mine ? Tokens.panel : Tokens.voidColor;
     return Container(
       key: ValueKey(entry.id),
       margin: const EdgeInsets.only(top: 16),
@@ -47,14 +54,10 @@ class EntryView extends StatelessWidget {
           const SizedBox(height: 6),
           Container(
             margin: EdgeInsets.only(left: mine ? 44 : 0),
-            padding: !boxed
-                ? EdgeInsets.zero
-                : mine
-                ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
-                : const EdgeInsets.all(12),
+            padding: padding,
             decoration: boxed
                 ? BoxDecoration(
-                    color: mine ? Tokens.panel : Tokens.voidColor,
+                    color: background,
                     border: Border(
                       top: const BorderSide(color: Tokens.edge),
                       right: const BorderSide(color: Tokens.edge),
@@ -395,7 +398,13 @@ class _ReminderActions extends StatelessWidget {
             builder: (context, menu, _) => OutlinedButton(
               onPressed: controller.acting
                   ? null
-                  : () => menu.isOpen ? menu.close() : menu.open(),
+                  : () {
+                      if (menu.isOpen) {
+                        menu.close();
+                      } else {
+                        menu.open();
+                      }
+                    },
               child: const Text('Snooze'),
             ),
           ),

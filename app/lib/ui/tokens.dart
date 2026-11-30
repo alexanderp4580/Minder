@@ -147,8 +147,6 @@ abstract final class Tokens {
 abstract final class CalendarTokens {
   static const gutter = Tokens.sectionGap,
       maxWidth = 520.0,
-      dayHeight = 56.0,
-      selectionSize = Tokens.minTarget,
       cardPadding = 20.0,
           // Day and week time grid: 1 px per minute, hour labels in their own column,
           // space above 00:00 for the first label and below 24:00 for a late block.

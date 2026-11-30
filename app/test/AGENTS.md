@@ -33,6 +33,8 @@ Calendar views: `calendar_layout_test.dart` (period ranges and steps, all-day ru
 
 Board tests: `board_api_test.dart` (routes, wire, conflict flag), `board_controller_test.dart` (load, move, Undo, busy, conflict, add, delete, disposal) and `board_screen_test.dart` (narrow tabs, wide columns, card buttons, move and Undo, add field, empty and error states, task sheet, versioned editing, disabled unchanged Save, notes-only edits, delete dialog, the bar and 320 px at 1.4× text). `board_sync_test.dart` checks chat-cursor and app-resume refresh, including disposal. `board_fakes.dart` holds the shared fake repository. Bottom bar tests cover three equal items and enlarged text.
 
+`wire_test.dart` covers optional item defaults, date-only values, legacy and structured questions, typed nested capture metadata, unknown candidate states and malformed nested objects. The standalone `native_auth_probe.dart` uses no Riverpod and has a line-level `missing_provider_scope` exception; the app entry point remains checked.
+
 # Work Guidance
 
 Assert user-visible results and lifecycle effects rather than private method calls.

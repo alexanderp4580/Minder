@@ -51,13 +51,10 @@ class _CaptureViewState extends State<CaptureView> {
   Widget build(BuildContext context) {
     final controller = _controller;
     if (controller == null) {
-      return Text(
-        widget.capture.deleted
-            ? '${widget.capture.pasted ? 'Source' : 'Email source'} deleted.'
-            : widget.capture.pasted
-            ? 'Review of pasted text'
-            : 'Email review',
-      );
+      final capture = widget.capture;
+      final source = capture.pasted ? 'Source' : 'Email source';
+      final heading = capture.pasted ? 'Review of pasted text' : 'Email review';
+      return Text(capture.deleted ? '$source deleted.' : heading);
     }
     return AnimatedBuilder(
       animation: Listenable.merge([controller, widget.chat]),
@@ -219,22 +216,7 @@ class _CaptureViewState extends State<CaptureView> {
           if (capture.sender.isNotEmpty)
             Text(capture.sender, style: const TextStyle(color: Tokens.muted)),
           const SizedBox(height: 8),
-          if (!noItems)
-            Text(switch (capture.status) {
-              CaptureStatus.received => 'Received. Waiting to process.',
-              CaptureStatus.processing => 'Reading email and attachments…',
-              CaptureStatus.needsAnswer =>
-                capture.candidates.isEmpty
-                    ? 'Some details need your answer.'
-                    : 'Found in this ${capture.pasted ? 'text' : 'email'}. I have a few questions.',
-              CaptureStatus.failed =>
-                capture.error.isEmpty
-                    ? 'Processing failed. The original is available.'
-                    : capture.error,
-              CaptureStatus.reviewed => 'Review complete.',
-              CaptureStatus.readyForReview =>
-                'Found in this ${capture.pasted ? 'text' : 'email'}:',
-            }),
+          if (!noItems) Text(_statusText(capture)),
           if (noItems)
             const Padding(
               padding: EdgeInsets.only(top: 8),
@@ -325,4 +307,22 @@ class _CaptureViewState extends State<CaptureView> {
       ),
     );
   }
+}
+
+String _statusText(Capture capture) {
+  final source = capture.pasted ? 'text' : 'email';
+  return switch (capture.status) {
+    CaptureStatus.received => 'Received. Waiting to process.',
+    CaptureStatus.processing => 'Reading email and attachments…',
+    CaptureStatus.needsAnswer =>
+      capture.candidates.isEmpty
+          ? 'Some details need your answer.'
+          : 'Found in this $source. I have a few questions.',
+    CaptureStatus.failed =>
+      capture.error.isEmpty
+          ? 'Processing failed. The original is available.'
+          : capture.error,
+    CaptureStatus.reviewed => 'Review complete.',
+    CaptureStatus.readyForReview => 'Found in this $source:',
+  };
 }

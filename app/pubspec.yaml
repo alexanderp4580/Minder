@@ -20,6 +20,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  dart_code_linter: 4.4.5
+  riverpod_lint: 3.2.0
 flutter:
   uses-material-design: true
   fonts:

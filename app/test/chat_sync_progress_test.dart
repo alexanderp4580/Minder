@@ -28,7 +28,7 @@ Entry _entry(
       'action': 'create_item',
       'item_title': 'First appointment',
       'state': state,
-      'fields': [],
+      'fields': <Object?>[],
     },
   if (captureStatus != null) ...{
     'capture_id': 'email',

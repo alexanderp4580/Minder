@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -88,7 +89,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   void _today() {
     _placeGrid = true;
-    c.goToday();
+    unawaited(c.goToday());
   }
 
   Key _gridKey(DateTime anchor) => ValueKey(
@@ -115,7 +116,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     onPopInvokedWithResult: (didPop, _) {
       if (didPop) return;
       _back = true;
-      c.setView(CalendarView.week);
+      unawaited(c.setView(CalendarView.week));
     },
     child: _scaffold(context),
   );

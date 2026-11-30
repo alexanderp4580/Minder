@@ -48,9 +48,7 @@ class CalendarWeek extends StatelessWidget {
               Row(
                 children: [
                   for (var d = 0; d < 7; d++)
-                    Expanded(
-                      child: _cell(context, _day(d), height, dateHeight),
-                    ),
+                    Expanded(child: _cell(_day(d), height, dateHeight)),
                 ],
               ),
               for (final s in spans)
@@ -71,7 +69,7 @@ class CalendarWeek extends StatelessWidget {
     );
   }
 
-  Widget _cell(BuildContext context, DateTime day, double height, double face) {
+  Widget _cell(DateTime day, double height, double face) {
     final active = day == selected;
     final current = day == today;
     final count = items.where((i) => i.occursOn(day)).length;

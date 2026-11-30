@@ -389,7 +389,7 @@ class ChatController extends ChangeNotifier {
     _poll?.cancel();
     _reconnect?.cancel();
     _offlineTimer?.cancel();
-    _subscription?.cancel();
+    unawaited(_subscription?.cancel());
     super.dispose();
   }
 }

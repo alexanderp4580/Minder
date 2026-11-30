@@ -2,6 +2,14 @@
 
 State on 2026-11-30. Production runs `2f6a00d` from `main` (app 0.16.0+47). Coolify deployment `nfvvjgmvxwu8yvqaraup3qjd` finished; application read-back is running:healthy on that commit. No schema change. Rollback pin: `22f928f`. All release work is merged and pushed to `main`; both merged feature branches are deleted. The owner explicitly authorized completion, the APK and merging this release.
 
+## Flutter quality checks (feature branch)
+
+The owner approved the audited lint recommendation and fixes on 2026-11-30. Branch `flutter-quality` adds curated safety rules, pinned DCL 4.4.5 and Riverpod lint 3.2.0, complexity and unused-code gates to `toolchain/check`. Runtime dependency versions stay unchanged. The existing architecture checker retains ownership of conditional imports and re-exports, with added regression cases.
+
+The cleanup types JSON boundaries, removes dead calendar values, marks intentional asynchronous calls and separates preview/parsing responsibilities. All five reviewed complexity hotspots fall below 20. Narrow documented exceptions retain conditional platform functions, three wire metadata fields and the independent auth probe.
+
+`toolchain/check` exited 0 with 334 Flutter tests, Go race/vet, architecture, DOX, formatting and the four quality stages. Release web passed. Actual seeded faults made the analyzer, complexity and both unused-code tools fail; the probes have been removed. Browser verification and details: [Flutter quality evidence](docs/evidence/flutter-quality.md). Production remains the board release above; this slice stays on its feature branch for review.
+
 ## Board cleanup (0.16.0+47)
 
 BRD-01 through BRD-18 have recorded outcomes: 17 Done and BRD-17 Won't fix. The release restores the archived cleanup onto the current calendar code, fixes the Flutter lifecycle layer boundary, and prevents unchanged task forms sending empty edits. It adds task editing, resume refresh, completion-time restoration on Undo, correct Retry behavior, explanatory footers and smaller board widgets. No schema change.

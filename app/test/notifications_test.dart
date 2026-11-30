@@ -37,7 +37,10 @@ void main() {
             );
           }
           registered = true;
-          expect(jsonDecode(r.body)['token'], 'device-token');
+          expect(
+            (jsonDecode(r.body) as Map<String, dynamic>)['token'],
+            'device-token',
+          );
           return http.Response('{}', 200);
         }),
       );

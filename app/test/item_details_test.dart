@@ -4,7 +4,7 @@ import 'package:minder/data/wire.dart';
 import 'package:minder/domain/entry.dart';
 import 'package:minder/domain/link_launcher.dart';
 import 'package:minder/ui/calendar_item_details.dart';
-import 'package:minder/ui/format.dart';
+import 'package:minder/ui/preview_rows.dart';
 import 'package:minder/ui/linked_text.dart';
 
 class RecordingLauncher implements LinkLauncher {

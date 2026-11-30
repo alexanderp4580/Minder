@@ -16,6 +16,8 @@ toolchain/run flutter flutter build web --release --no-wasm-dry-run
 
 `toolchain/check` enforces Go package boundaries, Flutter layers and the Agent0ai DOX tree, then runs the local suites.
 
+`toolchain/flutter-quality-check` runs the selected Dart safety rules, DCL 4.4.5 and Riverpod lint 3.2.0. It fails on configured diagnostics, cyclomatic complexity over 20, unused declarations or unused files. Full metrics and stage results are in ignored `.local/quality/` reports. `toolchain/check` includes this command and the architecture checker, which also guards exports and conditional imports. Exceptions identify specific platform/data contracts in source; no existing-violations baseline is accepted. See [quality evidence](docs/evidence/flutter-quality.md) for fixes and gate controls.
+
 Run the server with `ENV=development AUTH_MODE=dev`. Use `ENV=test AUTH_MODE=dev` for test fixtures. Production requires authentication.
 Set `DATABASE_PATH`, `WEB_DIR` and `LISTEN_ADDR` to the local database, web build and listener.
 Provide `OPENROUTER_API_KEY` through the environment. `MONTHLY_LIMIT_EUR` defaults to 5; `USD_TO_EUR` defaults to 1.

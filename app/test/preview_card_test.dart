@@ -7,6 +7,7 @@ import 'package:minder/domain/chat_repository.dart';
 import 'package:minder/domain/entry.dart';
 import 'package:minder/domain/link_launcher.dart';
 import 'package:minder/ui/chat_markdown.dart';
+import 'package:minder/ui/preview_rows.dart';
 import 'package:minder/ui/entry_view.dart';
 import 'package:minder/ui/format.dart';
 import 'package:minder/ui/tokens.dart';

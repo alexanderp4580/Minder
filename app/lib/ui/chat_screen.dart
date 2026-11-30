@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -62,7 +64,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (text.isEmpty || widget.controller.waiting) return;
     FocusScope.of(context).unfocus();
     _text.clear();
-    widget.controller.send(text);
+    unawaited(widget.controller.send(text));
   }
 
   Future<void> _login() async {
@@ -77,36 +79,40 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  void _followUpdates(ChatController c) {
+    if (c.hasUnsentText) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final unsent = c.takeUnsentText();
+        if (unsent == null || !mounted) return;
+        final typed = _text.text;
+        final restored = typed.isEmpty ? unsent : '$unsent $typed';
+        _text.value = TextEditingValue(
+          text: restored,
+          selection: TextSelection.collapsed(offset: restored.length),
+        );
+      });
+    }
+    if (c.cursor != _lastCursor) {
+      _lastCursor = c.cursor;
+      _stickToBottom = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _stickToBottom && _scroll.hasClients) {
+          _scroll.animateTo(
+            _scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.controller,
     builder: (context, _) {
       final c = widget.controller;
-      if (c.hasUnsentText) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          final unsent = c.takeUnsentText();
-          if (unsent == null || !mounted) return;
-          final typed = _text.text;
-          final restored = typed.isEmpty ? unsent : '$unsent $typed';
-          _text.value = TextEditingValue(
-            text: restored,
-            selection: TextSelection.collapsed(offset: restored.length),
-          );
-        });
-      }
-      if (c.cursor != _lastCursor) {
-        _lastCursor = c.cursor;
-        _stickToBottom = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _stickToBottom && _scroll.hasClients) {
-            _scroll.animateTo(
-              _scroll.position.maxScrollExtent,
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-            );
-          }
-        });
-      }
+      _followUpdates(c);
       return Scaffold(
         bottomNavigationBar: BottomNav(
           current: NavDestination.chat,

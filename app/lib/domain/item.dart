@@ -143,11 +143,15 @@ class Item {
     if (begin == null) return false;
     final low = DateTime(day.year, day.month, day.day),
         high = DateTime(day.year, day.month, day.day + 1);
-    final end = endDate == null
-        ? timedEnd
-        : dateEnd == DateEnd.inclusive
-        ? DateTime(endDate!.year, endDate!.month, endDate!.day + 1)
-        : endDate;
+    final end = switch (endDate) {
+      null => timedEnd,
+      final date when dateEnd == DateEnd.inclusive => DateTime(
+        date.year,
+        date.month,
+        date.day + 1,
+      ),
+      final date => date,
+    };
     return end == null
         ? !begin.isBefore(low) && begin.isBefore(high)
         : begin.isBefore(high) && end.isAfter(low);

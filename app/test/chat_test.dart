@@ -100,7 +100,7 @@ class FakeRepository implements ChatRepository {
       confirm(reminderId);
 
   void close() {
-    events.close();
+    unawaited(events.close());
   }
 }
 
@@ -210,7 +210,7 @@ void main() {
           'id': 'd',
           'action': 'delete_item',
           'item_title': 'Call plumber',
-          'fields': [],
+          'fields': <Object?>[],
           'state': 'confirmed',
           'removed_entry_ids': ['p', 'r'],
         },

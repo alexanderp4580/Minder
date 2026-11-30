@@ -47,7 +47,7 @@ void main() {
         return http.Response(
           jsonEncode({
             'open': [task('a', 'open')],
-            'in_progress': [],
+            'in_progress': <Object?>[],
             'done': [task('c', 'done')],
           }),
           200,

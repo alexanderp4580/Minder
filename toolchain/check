@@ -14,7 +14,7 @@ if [[ -n "$formatting" ]]; then
   echo "$formatting" >&2
   exit 1
 fi
+toolchain/flutter-quality-check
 toolchain/run flutter flutter test
-toolchain/run flutter flutter analyze
 toolchain/run flutter dart format --set-exit-if-changed lib test
 git diff --check

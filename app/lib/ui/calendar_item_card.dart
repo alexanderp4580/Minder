@@ -49,14 +49,7 @@ class _CalendarItemCardState extends State<CalendarItemCard> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final at = item.placedAt!;
-    final time = item.startDate != null
-        ? 'All day'
-        : item.dueDate != null
-        ? 'Due today'
-        : isAllDay(item)
-        ? clock(at)
-        : timeRange(item);
+    final time = _timeLabel(item);
     // Departs and Arrives suit a trip across zones; an appointment starts and ends.
     final trip =
         item.startTimezone.isNotEmpty &&
@@ -223,4 +216,11 @@ class _CalendarItemCardState extends State<CalendarItemCard> {
       ),
     );
   }
+}
+
+String _timeLabel(Item item) {
+  if (item.startDate != null) return 'All day';
+  if (item.dueDate != null) return 'Due today';
+  if (isAllDay(item)) return clock(item.placedAt!);
+  return timeRange(item);
 }

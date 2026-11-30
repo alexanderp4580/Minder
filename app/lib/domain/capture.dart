@@ -63,7 +63,11 @@ class Capture {
     this.attachments = const [],
     this.candidates = const [],
   });
-  final String id, sender, subject, error;
+  final String id, sender, error;
+
+  // ignore: unused-code
+  /// Retain the source subject even while the review uses a generic heading.
+  final String subject;
   final CaptureStatus status;
   final SourceKind kind;
   final int revision;
@@ -103,6 +107,9 @@ class CaptureAttachment {
     required this.size,
   });
   final String id, name, mediaType;
+
+  // ignore: unused-code
+  /// Retain the source attachment byte count in the wire projection.
   final int size;
 }
 
@@ -122,7 +129,11 @@ class CaptureCandidate {
     this.evidence = const [],
     this.details,
   });
-  final String id, title, changeId, question;
+  final String id, title, question;
+
+  // ignore: unused-code
+  /// Retain the pending change reference supplied with a review candidate.
+  final String changeId;
   final CandidateState state;
   final String startAt, startDate, dueAt, dueDate, location;
   final List<String> options, evidence;

@@ -44,6 +44,36 @@ class ArchitectureChecks(unittest.TestCase):
                 "import 'item_stub.dart' if (dart.library.io) '../data/api.dart';\n")
             self.assertEqual(len(checks['dart_errors'](root)), 1)
 
+    def test_flutter_domain_rejects_import_and_export_bypasses(self):
+        checks = runpy.run_path(str(ROOT / 'toolchain/architecture-check'))
+        forbidden = [
+            "import 'package:flutter/widgets.dart';",
+            "import 'package:minder/data/api.dart';",
+            "import '../data/api.dart';",
+            "import 'dart:io';",
+            "import 'stub.dart' if (dart.library.io) 'package:flutter/widgets.dart';",
+            "export 'package:flutter/widgets.dart';",
+            "export 'stub.dart' if (dart.library.io) '../data/api.dart';",
+        ]
+        for directive in forbidden:
+            with self.subTest(directive=directive), tempfile.TemporaryDirectory() as directory:
+                root = pathlib.Path(directory)
+                (root / 'app/lib/domain').mkdir(parents=True)
+                (root / 'app/lib/domain/value.dart').write_text(directive + '\n')
+                self.assertTrue(checks['dart_errors'](root))
+
+    def test_flutter_valid_domain_and_controller_imports_pass(self):
+        checks = runpy.run_path(str(ROOT / 'toolchain/architecture-check'))
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / 'app/lib/domain').mkdir(parents=True)
+            (root / 'app/lib/application').mkdir()
+            (root / 'app/lib/domain/value.dart').write_text("import 'dart:async';\n")
+            (root / 'app/lib/application/controller.dart').write_text(
+                "import 'package:flutter/foundation.dart';\n"
+                "import '../domain/value.dart';\n")
+            self.assertEqual(checks['dart_errors'](root), [])
+
 
 
 class DoxChecks(unittest.TestCase):

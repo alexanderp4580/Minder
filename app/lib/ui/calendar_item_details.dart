@@ -116,27 +116,21 @@ class CalendarItemDetails extends StatelessWidget {
       item.endDate,
       item.endTimezone,
     );
+    final startLabel = switch (item.kind) {
+      _ when trip => 'Departs',
+      ItemKind.task => 'Scheduled',
+      _ => 'Starts',
+    };
+    final endLabel = switch (item.dateEnd) {
+      _ when trip => 'Arrives',
+      DateEnd.checkout when item.endDate != null => 'Checkout',
+      _ => 'Ends',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (showTiming && start != null)
-          _row(
-            trip
-                ? 'Departs'
-                : item.kind == ItemKind.task
-                ? 'Scheduled'
-                : 'Starts',
-            start,
-          ),
-        if (showTiming && end != null)
-          _row(
-            trip
-                ? 'Arrives'
-                : item.endDate != null && item.dateEnd == DateEnd.checkout
-                ? 'Checkout'
-                : 'Ends',
-            end,
-          ),
+        if (showTiming && start != null) _row(startLabel, start),
+        if (showTiming && end != null) _row(endLabel, end),
         if (showTiming && (item.dueAt != null || item.dueDate != null))
           _row('Deadline', _when('', item.dueAt, item.dueDate, '')!),
         if (item.lengthMinutes > 0)

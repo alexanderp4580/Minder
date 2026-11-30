@@ -20,7 +20,7 @@ Capture routes use owner authentication. A review answer returns the owner's own
 
 Item JSON preserves `phone`, `email`, `website` and `booking_reference`; `details` maps label/value pairs into typed values; absent keys keep older responses compatible.
 
-Capture JSON retains the full candidate proposal as read-only detail fields; original evidence and subjects remain available in the source data.
+Capture JSON retains the full candidate proposal as read-only detail fields; original evidence and subjects remain available in the source data. `wire.dart` casts nested JSON objects before field access and shares optional scalar defaults. Unknown candidate states are skipped before reading their proposal. Missing arrays remain empty; malformed nested objects fail instead of disappearing silently.
 
 `entryFromJson` reads the optional `options` list; an absent list is empty.
 

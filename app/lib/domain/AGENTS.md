@@ -27,6 +27,8 @@ Closed value sets are enhanced enums that implement `WireValue` (`wire_value.dar
 
 `Board` groups tasks into `open`, `inProgress` and `done` lists in the server's order; `boardStatuses` lists the three board statuses and `ItemStatus.column` names their columns (To pick up, In progress, Done). `ItemDeletion` (preview, Confirm, Keep) is shared by `ItemRepository` and `BoardRepository`; `BoardRepository` loads the board, adds, moves and edits a task; moves can restore a prior completion time. `RepositoryFailure.conflict` marks a 409.
 
+`Capture.subject`, `CaptureAttachment.size` and `CaptureCandidate.changeId` retain source metadata in the wire projection even when the current UI does not read them. Their documented declaration-level unused-code exceptions preserve that contract.
+
 # Work Guidance
 
 Keep responsibilities focused. Preserve existing widget appearance during refactors.

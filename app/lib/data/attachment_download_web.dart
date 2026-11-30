@@ -4,6 +4,8 @@ import 'package:web/web.dart' as web;
 
 import '../domain/capture.dart';
 
+// Selected by attachment_download.dart on web.
+// ignore: unused-code
 Future<void> saveAttachment(AttachmentDownload attachment) async {
   final blob = web.Blob(
     [attachment.bytes.toJS].toJS,
@@ -30,5 +32,7 @@ extension type _Options._(JSObject _) implements JSObject {
   external String get timeZone;
 }
 
+// Selected by attachment_download.dart on web.
+// ignore: unused-code
 Future<String> deviceTimezone() async =>
     _DateTimeFormat().resolvedOptions().timeZone;

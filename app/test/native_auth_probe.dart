@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 // Emulator entrypoint. This checks browser return only and creates no session.
+// This independent browser-return probe does not use Riverpod.
+// ignore: riverpod_lint/missing_provider_scope
 void main() => runApp(const MaterialApp(home: NativeAuthProbe()));
 
 class NativeAuthProbe extends StatefulWidget {

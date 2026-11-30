@@ -4,7 +4,7 @@ import '../domain/entry.dart';
 import '../domain/failure.dart';
 import '../domain/item.dart';
 import '../domain/item_repository.dart';
-import 'format.dart';
+import 'preview_rows.dart';
 import 'tokens.dart';
 
 /// Asks the server what a delete removes, then deletes or keeps the item.

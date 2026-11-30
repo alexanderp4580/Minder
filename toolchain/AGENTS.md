@@ -6,6 +6,7 @@ Pinned Podman runners, build helpers and verification scripts.
 
 - `run`: Go and Flutter container runners and shared SDK caches.
 - `check`: dependency/DOX checks, checker tests, hook tests, email Worker tests, Go checks and Flutter checks.
+- `flutter-quality-check`: selected Dart/DCL/Riverpod diagnostics, complexity, unused declarations and unused files; local reports under `.local/quality/`.
 - `email-ingress-vectors.json`: synthetic cross-language HMAC fixture; no production addresses or secrets.
 - `architecture-check`, `dox-check`, `tests/`: executable structure contracts and their regression tests.
 - Local browser checks, model fixtures, real-model checks, callback probe and icon generation.
@@ -14,7 +15,7 @@ Pinned Podman runners, build helpers and verification scripts.
 
 - Run commands from the repository root. `run go` starts in server/. `run flutter` starts in app/.
 - Secrets come from process variables and never enter tracked files or browser processes.
-- Named volumes cache dependencies, Android tools and the debug signing key. Preserve them for installable APK updates.
+- Named volumes cache dependencies, Android tools and the debug signing key. `minder-analysis-cache` and `minder-analysis-tool-cache` retain the analyzer and native-plugin caches across runner containers. Preserve them for installable APK updates.
 - Flutter uses Java 17, at most two Gradle workers and cached NDK 28.2.13676358.
 - `model_fixture.py` supplies the test OpenRouter endpoint on loopback port 8181 and plays the one agent through the real tool loop: it reads a source arrival or pasted text with `read_source` and then calls `propose_review`, finds and reads a source to answer a question, and inspects a review before it updates one candidate for a reply. `GET /requests` lists the steps it played. It fails the first reading of a `failure-report-check` email with HTTP 500. Never run it in production.
 - `board-local-check` and `board-check.cjs` run the Board on compiled web against a temporary server and SQLite database: add a task, Start, Undo, Start, Done, Reopen, then Calendar, Board and Chat navigation. They assert the board API counts after each step, no chat entries, six owner audit rows and a stored task without a due date or completion time.
@@ -35,6 +36,7 @@ Pinned Podman runners, build helpers and verification scripts.
 - `android-callback-check.py` uses a disposable emulator and rejects physical device serials.
 - `export-orbits.py` exports canonical brand SVG geometry/lighting to Flutter data and inline guide/mockup artwork. Its --check mode rejects stale exports in toolchain/check.
 - `render-icons.py` exports assets from brand/app-icon.svg (layers `minder-orbit`, `minder-mark`) and requires rsvg-convert: Android adaptive bitmap layers, monochrome vector, legacy and web PNGs, favicon, grant logo. Do not hand-edit generated icons.
+- `flutter-quality-check` runs native analyzer diagnostics with fatal infos, DCL selected rules and cyclomatic complexity at 20, then unused-code and unused-file checks over `lib test` with `--monorepo` (Minder has no external library consumers). It analyzes private and public members. Each stage fails on tool errors; DCL also needs a fresh valid JSON report without lint or warning/alarm metrics. `.local/quality/summary.json` records stages and exits; `dcl.json` retains full metrics; per-stage logs retain diagnostics. Reports are ignored. Suppressions are declaration-level with the reason in source. No automatic fixes or deletes run.
 - `architecture-check` reads Go package imports and Dart directives. Inner code cannot import infrastructure implementations.
 - `dox-check` validates direct child indexes, source ownership, section order and local Markdown links.
 

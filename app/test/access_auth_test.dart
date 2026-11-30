@@ -23,7 +23,7 @@ void main() {
         );
       }
       if (r.url.path == '/register') {
-        final j = jsonDecode(r.body);
+        final j = jsonDecode(r.body) as Map<String, dynamic>;
         expect(j['token_endpoint_auth_method'], 'none');
         expect(j['client_uri'], 'https://minder.liveleds.io');
         expect(

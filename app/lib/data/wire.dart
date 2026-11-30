@@ -5,16 +5,22 @@ import '../domain/item.dart';
 import '../domain/push_repository.dart';
 import '../domain/wire_value.dart';
 
+Iterable<Map<String, dynamic>> _objects(Object? value) =>
+    (value as List<Object?>? ?? const []).cast<Map<String, dynamic>>();
+
+String _text(Object? value) => value as String? ?? '';
+int _integer(Object? value) => (value as num?)?.toInt() ?? 0;
+
 FieldChange fieldChangeFromJson(Map<String, dynamic> j) => FieldChange(
   name: j['name'] as String,
-  oldValue: j['old'] as String? ?? '',
-  newValue: j['new'] as String? ?? '',
+  oldValue: _text(j['old']),
+  newValue: _text(j['new']),
 );
 
 Change changeFromJson(Map<String, dynamic> j) => Change(
-  id: j['id'] as String? ?? '',
+  id: _text(j['id']),
   action: fromWire(ChangeAction.values, j['action'] as String?),
-  itemTitle: j['item_title'] as String? ?? '',
+  itemTitle: _text(j['item_title']),
   fields: [
     for (final f in j['fields'] as List? ?? [])
       fieldChangeFromJson(f as Map<String, dynamic>),
@@ -48,9 +54,9 @@ ReminderInfo reminderInfoFromJson(Map<String, dynamic> j) => ReminderInfo(
 
 Entry entryFromJson(Map<String, dynamic> j) => Entry(
   id: j['id'] as String,
-  cursor: (j['cursor'] as num?)?.toInt() ?? 0,
+  cursor: _integer(j['cursor']),
   kind: fromWire(EntryKind.values, j['kind'] as String?),
-  text: j['text'] as String? ?? '',
+  text: _text(j['text']),
   createdAt: DateTime.parse(j['created_at'] as String),
   change: j['change'] == null
       ? null
@@ -71,11 +77,9 @@ Entry entryFromJson(Map<String, dynamic> j) => Entry(
 Item itemFromJson(Map<String, dynamic> j) {
   DateTime? time(String key) {
     final raw = j[key] as String?;
-    return raw == null || raw.isEmpty
-        ? null
-        : (raw.contains('T')
-              ? DateTime.parse(raw).toLocal()
-              : DateTime.parse(raw));
+    if (raw == null || raw.isEmpty) return null;
+    final parsed = DateTime.parse(raw);
+    return raw.contains('T') ? parsed.toLocal() : parsed;
   }
 
   return Item(
@@ -90,32 +94,32 @@ Item itemFromJson(Map<String, dynamic> j) {
     startDate: time('start_date'),
     endDate: time('end_date'),
     dueDate: time('due_date'),
-    startLocal: j['start_local'] as String? ?? '',
-    endLocal: j['end_local'] as String? ?? '',
-    startTimezone: j['start_timezone'] as String? ?? '',
-    endTimezone: j['end_timezone'] as String? ?? '',
+    startLocal: _text(j['start_local']),
+    endLocal: _text(j['end_local']),
+    startTimezone: _text(j['start_timezone']),
+    endTimezone: _text(j['end_timezone']),
     dueAt: time('due_at'),
     remindAt: time('remind_at'),
     completedAt: time('completed_at'),
-    durationMinutes: (j['duration_minutes'] as num?)?.toInt() ?? 0,
-    priority: (j['priority'] as num?)?.toInt() ?? 0,
-    version: (j['version'] as num?)?.toInt() ?? 0,
-    location: j['location'] as String? ?? '',
+    durationMinutes: _integer(j['duration_minutes']),
+    priority: _integer(j['priority']),
+    version: _integer(j['version']),
+    location: _text(j['location']),
     locationKind: fromWire(LocationKind.values, j['location_kind'] as String?),
     dateEnd: fromWire(DateEnd.values, j['date_end'] as String?),
     color: fromWire(ItemColor.values, j['color'] as String?) ?? ItemColor.slate,
-    phone: j['phone'] as String? ?? '',
-    email: j['email'] as String? ?? '',
-    website: j['website'] as String? ?? '',
-    bookingReference: j['booking_reference'] as String? ?? '',
+    phone: _text(j['phone']),
+    email: _text(j['email']),
+    website: _text(j['website']),
+    bookingReference: _text(j['booking_reference']),
     details: [
-      for (final d in j['details'] as List? ?? [])
+      for (final d in _objects(j['details']))
         Detail(label: d['label'] as String, value: d['value'] as String),
     ],
-    list: j['list'] as String? ?? '',
+    list: _text(j['list']),
     repeat: _repeat(j['recurrence'] as Map<String, dynamic>?),
     kind: fromWire(ItemKind.values, j['kind'] as String?),
-    notes: j['notes'] as String? ?? '',
+    notes: _text(j['notes']),
     reminderOffsets: [
       for (final m in j['reminder_offsets_minutes'] as List? ?? [])
         (m as num).toInt(),
@@ -150,67 +154,83 @@ Capture captureFromJson(Map<String, dynamic> j) => Capture(
   status:
       fromWire(CaptureStatus.values, j['status'] as String?) ??
       CaptureStatus.readyForReview,
-  revision: (j['revision'] as num?)?.toInt() ?? 0,
+  revision: _integer(j['revision']),
   kind: fromWire(SourceKind.values, j['kind'] as String?) ?? SourceKind.email,
-  sender: j['sender'] as String? ?? '',
-  subject: j['subject'] as String? ?? '',
-  error: j['error'] as String? ?? '',
-  unverified: (j['unverified'] as num?)?.toInt() ?? 0,
+  sender: _text(j['sender']),
+  subject: _text(j['subject']),
+  error: _text(j['error']),
+  unverified: _integer(j['unverified']),
   deleted: j['deleted'] == true,
   coverageAcknowledged: j['coverage_acknowledged'] == true,
-  questions: [
-    for (final q in j['questions'] as List? ?? [])
-      if (q is String)
-        CaptureQuestion(text: q)
-      else
-        CaptureQuestion(
-          id: (q as Map<String, dynamic>)['id'] as String? ?? '',
-          text: q['text'] as String? ?? '',
-          options: [for (final o in q['options'] as List? ?? []) o as String],
-        ),
-  ],
+  questions: _questions(j['questions']),
   coverage: [
-    for (final p in j['coverage'] as List? ?? [])
-      if (p['status'] != 'parsed' && p['status'] != 'not-actionable')
-        '${p['name'] ?? p['part']}: ${p['detail'] ?? p['status']}',
+    for (final part in _objects(j['coverage']))
+      if (part['status'] != 'parsed' && part['status'] != 'not-actionable')
+        '${part['name'] ?? part['part']}: ${part['detail'] ?? part['status']}',
   ],
   attachments: [
-    for (final a in j['attachments'] as List? ?? [])
+    for (final attachment in _objects(j['attachments']))
       CaptureAttachment(
-        id: a['id'] as String,
-        name: a['name'] as String,
-        mediaType: a['media_type'] as String,
-        size: (a['size'] as num).toInt(),
+        id: attachment['id'] as String,
+        name: attachment['name'] as String,
+        mediaType: attachment['media_type'] as String,
+        size: (attachment['size'] as num).toInt(),
       ),
   ],
   candidates: [
-    for (final c in j['candidates'] as List? ?? [])
-      // Superseded candidates, and states this client does not know, stay hidden.
-      if (fromWire(CandidateState.values, c['state'] as String?)
+    for (final candidate in _objects(j['candidates']))
+      // A state this client does not know must not require a valid proposal.
+      if (fromWire(CandidateState.values, candidate['state'] as String?)
           case final state?)
-        CaptureCandidate(
-          id: c['id'] as String,
-          state: state,
-          title: c['proposal']['title'] as String? ?? '',
-          details: itemFromJson({
-            ...c['proposal'] as Map<String, dynamic>,
-            'id': 'proposal:${c['id']}',
-          }),
-          changeId: c['change_id'] as String? ?? '',
-          question: c['question'] as String? ?? '',
-          options: [for (final o in c['options'] as List? ?? []) o as String],
-          startAt: c['proposal']['start_at'] as String? ?? '',
-          startDate: c['proposal']['start_date'] as String? ?? '',
-          dueAt: c['proposal']['due_at'] as String? ?? '',
-          dueDate: c['proposal']['due_date'] as String? ?? '',
-          location: c['proposal']['location'] as String? ?? '',
-          evidence: [
-            for (final e in c['evidence'] as List? ?? [])
-              '${e['part']}: ${e['excerpt']}',
-          ],
-        ),
+        _candidate(candidate, state),
   ],
 );
+
+List<CaptureQuestion> _questions(Object? value) => [
+  for (final question in value as List<Object?>? ?? const [])
+    if (question is String)
+      CaptureQuestion(text: question)
+    else
+      _question(question as Map<String, dynamic>),
+];
+
+CaptureQuestion _question(Map<String, dynamic> question) => CaptureQuestion(
+  id: _text(question['id']),
+  text: _text(question['text']),
+  options: [
+    for (final option in question['options'] as List<Object?>? ?? const [])
+      option as String,
+  ],
+);
+
+CaptureCandidate _candidate(
+  Map<String, dynamic> candidate,
+  CandidateState state,
+) {
+  final proposal = candidate['proposal'] as Map<String, dynamic>;
+  final id = candidate['id'] as String;
+  return CaptureCandidate(
+    id: id,
+    state: state,
+    title: _text(proposal['title']),
+    details: itemFromJson({...proposal, 'id': 'proposal:$id'}),
+    changeId: _text(candidate['change_id']),
+    question: _text(candidate['question']),
+    options: [
+      for (final option in candidate['options'] as List<Object?>? ?? const [])
+        option as String,
+    ],
+    startAt: _text(proposal['start_at']),
+    startDate: _text(proposal['start_date']),
+    dueAt: _text(proposal['due_at']),
+    dueDate: _text(proposal['due_date']),
+    location: _text(proposal['location']),
+    evidence: [
+      for (final evidence in _objects(candidate['evidence']))
+        '${evidence['part']}: ${evidence['excerpt']}',
+    ],
+  );
+}
 
 Board boardFromJson(Map<String, dynamic> j) {
   List<Item> column(String key) => [
