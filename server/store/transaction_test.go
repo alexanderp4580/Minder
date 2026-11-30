@@ -15,7 +15,7 @@ func TestTransactRollsBackItemsEventsAndAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }() // Test cleanup; operation errors are checked separately.
 	stopped := errors.New("stop transaction")
 	err = database.Transact(func(tx port.Transaction) error {
 		if err := tx.PutItem(domain.Item{ID: "item", Title: "Task", Status: "open", Version: 1}); err != nil {

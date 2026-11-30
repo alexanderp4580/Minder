@@ -85,9 +85,11 @@ func TestAQuickReplyForAStaleOrClosedReviewIsRefusedBeforeSaving(t *testing.T) {
 
 func TestADeletedReviewRefusesAnswers(t *testing.T) {
 	db := openDatabase(t)
-	db.Transact(func(tx port.Transaction) error {
+	if err := db.Transact(func(tx port.Transaction) error {
 		return tx.PutCapture(domain.Capture{ID: "mail", Revision: 3, Deleted: true, Candidates: []domain.CaptureCandidate{{ID: "a", State: "needs-answer"}}})
-	})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	service := conversation.New(context.Background(), db, scripted{}, &recorder{})
 	defer service.Close()
 	if _, err := service.AnswerReview("mail", 3, "a", "yes"); !errors.Is(err, domain.ErrConflict) {

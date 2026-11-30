@@ -18,6 +18,8 @@ func serveLogo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	w.WriteHeader(http.StatusOK)
 	if r.Method == http.MethodGet {
-		w.Write(appIcon)
+		if _, err := w.Write(appIcon); err != nil {
+			noteError(w, err)
+		}
 	}
 }

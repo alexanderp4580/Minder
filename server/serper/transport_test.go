@@ -22,8 +22,12 @@ func TestPostSendsKeyAndJSONPayload(t *testing.T) {
 	var payload map[string]any
 	tr := transportFor(t, func(w http.ResponseWriter, r *http.Request) {
 		method, key, path = r.Method, r.Header.Get("X-API-KEY"), r.URL.Path
-		json.NewDecoder(r.Body).Decode(&payload)
-		w.Write([]byte(`{"ok":true}`))
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
+		if _, err := w.Write([]byte(`{"ok":true}`)); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	})
 	body, status, err := tr.post(context.Background(), "/maps", map[string]any{"q": "SnowWorld"})
 	if err != nil || status != 200 || string(body) != `{"ok":true}` {
@@ -38,7 +42,9 @@ func TestPostErrorsNeverCarryTheKeyOrBody(t *testing.T) {
 	for _, status := range []int{401, 500} {
 		tr := transportFor(t, func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(status)
-			w.Write([]byte("provider body mentions serper-secret"))
+			if _, err := w.Write([]byte("provider body mentions serper-secret")); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 		})
 		_, got, err := tr.post(context.Background(), "/maps", nil)
 		if err == nil || got != status || strings.Contains(err.Error(), "serper-secret") || strings.Contains(err.Error(), "provider body") {
@@ -48,7 +54,11 @@ func TestPostErrorsNeverCarryTheKeyOrBody(t *testing.T) {
 }
 
 func TestPostRejectsABodyOverTheLimit(t *testing.T) {
-	tr := transportFor(t, func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(strings.Repeat("x", maxBody+1))) })
+	tr := transportFor(t, func(w http.ResponseWriter, r *http.Request) {
+		if _, err := w.Write([]byte(strings.Repeat("x", maxBody+1))); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
+	})
 	if _, _, err := tr.post(context.Background(), "/maps", nil); err == nil {
 		t.Fatal("a body over the limit was accepted")
 	}
@@ -65,7 +75,8 @@ func TestPostWithoutAKeyMakesNoRequest(t *testing.T) {
 
 func TestPostStopsWhenTheContextEnds(t *testing.T) {
 	tr := transportFor(t, func(w http.ResponseWriter, r *http.Request) {
-		r.Body.Close()
+		_ = r.Body.Close() // Test cleanup; operation errors are checked separately.
+
 		<-r.Context().Done()
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)

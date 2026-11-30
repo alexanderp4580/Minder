@@ -159,7 +159,8 @@ HTTP and notification tests exercise transport boundaries with controlled respon
 ## Build and checks
 
 The Dockerfile builds Flutter web and Go, then copies both into one runtime image.
-`toolchain/run` pins Go and Flutter in Podman containers.
+`toolchain/run` pins Go 1.27.4 and Flutter in Podman containers.
+`toolchain/go-quality-check` gates selected Go correctness diagnostics, production cyclomatic complexity over 20, module integrity and reachable vulnerable symbols with pinned tools. Its reports remain in ignored `.local/quality/go/`.
 Local browser checks use compiled Flutter web, the Go service and temporary SQLite databases.
 They cover chat changes, Undo, reminders and calendar navigation.
 

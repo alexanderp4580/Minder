@@ -45,7 +45,9 @@ func TestBookingFieldsPreviewConfirmClearAndUndo(t *testing.T) {
 		t.Helper()
 		raw, _ := json.Marshal(item)
 		var got map[string]any
-		json.Unmarshal(raw, &got)
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 		for name, value := range values {
 			actual, _ := got[name].(string)
 			if actual != value {
@@ -58,7 +60,9 @@ func TestBookingFieldsPreviewConfirmClearAndUndo(t *testing.T) {
 		t.Fatal("booking fields entered notes")
 	}
 	var clear domain.Proposal
-	json.Unmarshal([]byte(`{"action":"update_item","clear_phone":true,"clear_email":true,"clear_website":true,"clear_booking_reference":true}`), &clear)
+	if err := json.Unmarshal([]byte(`{"action":"update_item","clear_phone":true,"clear_email":true,"clear_website":true,"clear_booking_reference":true}`), &clear); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	clear.ItemID, clear.ExpectedVersion = items[0].ID, items[0].Version
 	change, err := commands.Preview(clear)
 	if err != nil {
@@ -87,7 +91,9 @@ func TestBookingFieldsRejectOversizedValues(t *testing.T) {
 			}
 			raw, _ := json.Marshal(map[string]any{"action": "create_item", "title": "Booking", field: strings.Repeat("x", limit+1)})
 			var proposal domain.Proposal
-			json.Unmarshal(raw, &proposal)
+			if err := json.Unmarshal(raw, &proposal); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 			if _, err := commands.Preview(proposal); err == nil {
 				t.Fatal("oversized field accepted")
 			}

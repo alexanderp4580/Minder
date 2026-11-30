@@ -85,62 +85,15 @@ func (s *Service) ProcessNext(ctx context.Context, now time.Time) error {
 		return failed(e)
 	}
 	document, e := s.Parser.Parse(ctx, f)
-	f.Close()
+	_ = f.Close() // Read-only original; parse errors control the outcome.
 	if e != nil {
 		return failed(errDocument)
 	}
-	e = s.repository.Transact(func(tx port.Transaction) error {
-		current, err := tx.Capture(c.ID)
-		if err != nil {
-			return err
-		}
-		if current.Deleted || current.Revision != c.Revision || current.LeaseUntil != c.LeaseUntil {
-			return domain.ErrConflict
-		}
-		// Serialize file publication against deletion so cleanup cannot race a later write.
-		for _, part := range document.Parts {
-			if part.Attachment {
-				if _, _, err = s.files.Save(ctx, c.ID, part.ID, bytes.NewReader(part.Data), 10<<20); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	})
+	e = s.savePreparedAttachments(ctx, c, document)
 	if e != nil {
 		return failed(e)
 	}
-	e = s.repository.Transact(func(tx port.Transaction) error {
-		current, e := tx.Capture(c.ID)
-		if e != nil {
-			return e
-		}
-		if current.Deleted || current.Revision != c.Revision || current.LeaseUntil != c.LeaseUntil {
-			return domain.ErrConflict
-		}
-		current.Subject = document.Subject
-		current.OriginalDate = document.OriginalDate
-		current.Attachments = append(current.Attachments[:1], document.Attachments...)
-		current.Coverage = document.Coverage
-		current.Prepared = true
-		current.LeaseUntil, current.NextAt = 0, 0
-		current.Error = ""
-		if e = tx.PutCapture(current); e != nil {
-			return e
-		}
-		ref, e := tx.Source(c.ID)
-		if e != nil {
-			return e
-		}
-		ref.Label = document.Subject
-		if e = tx.PutSource(ref); e != nil {
-			return e
-		}
-		if _, e = tx.PutEntry(domain.Entry{ID: current.EntryID, Kind: domain.EntryCapture, Text: "Reading the email.", Capture: &current}); e != nil {
-			return e
-		}
-		return tx.PutAgentTurn(domain.ArrivalTurn(current.ID, current.Revision))
-	})
+	e = s.publishPrepared(c, document)
 	if e != nil {
 		return failed(e)
 	}
@@ -259,4 +212,59 @@ func (s *Service) pushBody(id string) (string, error) {
 		return "", e
 	}
 	return review.PushBody(c), nil
+}
+
+func (s *Service) savePreparedAttachments(ctx context.Context, c domain.Capture, document domain.CaptureDocument) error {
+	return s.repository.Transact(func(tx port.Transaction) error {
+		current, err := tx.Capture(c.ID)
+		if err != nil {
+			return err
+		}
+		if current.Deleted || current.Revision != c.Revision || current.LeaseUntil != c.LeaseUntil {
+			return domain.ErrConflict
+		}
+		// Serialize file publication against deletion so cleanup cannot race a later write.
+		for _, part := range document.Parts {
+			if part.Attachment {
+				if _, _, err = s.files.Save(ctx, c.ID, part.ID, bytes.NewReader(part.Data), 10<<20); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Service) publishPrepared(c domain.Capture, document domain.CaptureDocument) error {
+	return s.repository.Transact(func(tx port.Transaction) error {
+		current, e := tx.Capture(c.ID)
+		if e != nil {
+			return e
+		}
+		if current.Deleted || current.Revision != c.Revision || current.LeaseUntil != c.LeaseUntil {
+			return domain.ErrConflict
+		}
+		current.Subject = document.Subject
+		current.OriginalDate = document.OriginalDate
+		current.Attachments = append(current.Attachments[:1], document.Attachments...)
+		current.Coverage = document.Coverage
+		current.Prepared = true
+		current.LeaseUntil, current.NextAt = 0, 0
+		current.Error = ""
+		if e = tx.PutCapture(current); e != nil {
+			return e
+		}
+		ref, e := tx.Source(c.ID)
+		if e != nil {
+			return e
+		}
+		ref.Label = document.Subject
+		if e = tx.PutSource(ref); e != nil {
+			return e
+		}
+		if _, e = tx.PutEntry(domain.Entry{ID: current.EntryID, Kind: domain.EntryCapture, Text: "Reading the email.", Capture: &current}); e != nil {
+			return e
+		}
+		return tx.PutAgentTurn(domain.ArrivalTurn(current.ID, current.Revision))
+	})
 }

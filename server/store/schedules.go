@@ -13,7 +13,7 @@ func (t *Tx) DueSchedules(now time.Time) ([]domain.ReminderSchedule, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }() // Rows.Err is checked before success.
 	out := []domain.ReminderSchedule{}
 	for rows.Next() {
 		var s domain.ReminderSchedule

@@ -98,12 +98,12 @@ type recorder struct {
 	db port.UnitOfWork
 }
 
-func (r *recorder) end(turn domain.AgentTurn, state domain.TurnState) {
+func (r *recorder) end(turn domain.AgentTurn, state domain.TurnState) error {
 	if r.db == nil {
-		return
+		return nil
 	}
 	turn.State = state
-	r.db.Transact(func(tx port.Transaction) error { return tx.PutAgentTurn(turn) })
+	return r.db.Transact(func(tx port.Transaction) error { return tx.PutAgentTurn(turn) })
 }
 
 func (r *recorder) CommitAgentTurn(turn domain.AgentTurn, _ domain.AgentOutcome) ([]domain.Entry, error) {
@@ -113,15 +113,16 @@ func (r *recorder) CommitAgentTurn(turn domain.AgentTurn, _ domain.AgentOutcome)
 		return nil, r.fail
 	}
 	r.committed = append(r.committed, turn)
-	r.end(turn, domain.TurnDone)
+	if err := r.end(turn, domain.TurnDone); err != nil {
+		return nil, err
+	}
 	return []domain.Entry{{Kind: "minder"}, {Kind: "preview"}}, nil
 }
 func (r *recorder) FailAgentTurn(turn domain.AgentTurn, cause error) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.failed, r.causes = append(r.failed, turn), append(r.causes, cause)
-	r.end(turn, domain.TurnFailed)
-	return nil
+	return r.end(turn, domain.TurnFailed)
 }
 func (r *recorder) counts() (int, int) {
 	r.mu.Lock()
@@ -134,7 +135,9 @@ func open(t *testing.T, a conversation.Agent, f conversation.Finisher) *conversa
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() {
+		_ = db.Close() // Test cleanup; operation errors are checked separately.
+	})
 	s := conversation.New(context.Background(), db, a, f)
 	t.Cleanup(s.Close)
 	return s

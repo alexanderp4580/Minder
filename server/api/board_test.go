@@ -19,7 +19,9 @@ func TestBoardRoutesAddMoveAndList(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	c := command.New(s)
 	h := testServer(t, s, c, replier{s}, nil, "")
 	do := func(method, url, body string) *httptest.ResponseRecorder {
@@ -47,7 +49,9 @@ func TestBoardRoutesAddMoveAndList(t *testing.T) {
 		t.Fatal(created.Code, created.Body.String())
 	}
 	var item domain.Item
-	json.Unmarshal(created.Body.Bytes(), &item)
+	if err := json.Unmarshal(created.Body.Bytes(), &item); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if item.Title != "Call plumber" || item.Status != "open" || len(board().Open) != 1 {
 		t.Fatal(item, board())
 	}
@@ -86,7 +90,9 @@ func TestBoardRoutesAddMoveAndList(t *testing.T) {
 		t.Fatal("board routes wrote chat entries")
 	}
 	p, _ := c.Preview(domain.Proposal{Action: "create_item", Title: "Dentist", DueAt: "2026-12-01T10:00:00+01:00"})
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := s.Items()
 	for _, i := range items {
 		if i.Title == "Dentist" {
@@ -102,7 +108,9 @@ func TestBoardWritesRequireSameOrigin(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	h := testServer(t, s, command.New(s), replier{s}, nil, "")
 	r := httptest.NewRequest(http.MethodPost, "/v1/items", strings.NewReader(`{"title":"x"}`))
 	r.Header.Set("Origin", "https://evil.example")
@@ -118,7 +126,9 @@ func TestStatusRouteRestoresACompletionTime(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	c := command.New(s)
 	h := testServer(t, s, c, replier{s}, nil, "")
 	item, _ := c.AddTask("Call plumber")
@@ -128,7 +138,9 @@ func TestStatusRouteRestoresACompletionTime(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/v1/items/"+item.ID+"/status", strings.NewReader(body)))
 	var got domain.Item
-	json.Unmarshal(w.Body.Bytes(), &got)
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if w.Code != 200 || got.CompletedAt != done.CompletedAt {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -139,7 +151,9 @@ func TestEditRouteChangesATaskAndRejectsUnknownFields(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	c := command.New(s)
 	h := testServer(t, s, c, replier{s}, nil, "")
 	item, _ := c.AddTask("Call plumber")
@@ -150,7 +164,9 @@ func TestEditRouteChangesATaskAndRejectsUnknownFields(t *testing.T) {
 	}
 	w := post(`{"expected_version":1,"title":"Call the plumber","notes":"two quotes","priority":2}`)
 	var got domain.Item
-	json.Unmarshal(w.Body.Bytes(), &got)
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if w.Code != 200 || got.Title != "Call the plumber" || got.Notes != "two quotes" || got.Priority != 2 || got.Version != 2 {
 		t.Fatal(w.Code, w.Body.String())
 	}

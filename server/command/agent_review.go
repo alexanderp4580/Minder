@@ -67,35 +67,8 @@ func (w *turnWriter) applyReview(patch domain.ReviewPatch) error {
 	if updates > 0 {
 		c.Revision++ // an answer or correction is a new revision of the review
 	}
-	closeQuestions, seen := false, map[string]bool{}
-	for _, candidate := range patch.Candidates {
-		if candidate.ID == "" {
-			candidate.ID = domain.NewID()
-			c.Candidates = append(c.Candidates, bindCandidate(candidate, c))
-			continue
-		}
-		slot, ok := slots[candidate.ID]
-		if !ok || seen[candidate.ID] {
-			return domain.ErrConflict
-		}
-		seen[candidate.ID] = true
-		old := c.Candidates[slot]
-		if old.State == domain.CandidateConfirmed || old.State == domain.CandidateDiscarded || candidate.Revision != old.Revision {
-			return domain.ErrConflict
-		}
-		if err = review.WithdrawPreview(w.tx, old.ChangeID); err != nil {
-			return err
-		}
-		closeQuestions = closeQuestions || old.State == domain.CandidateNeedsAnswer
-		if len(candidate.Evidence) == 0 {
-			candidate.Evidence = old.Evidence
-		}
-		c.Candidates[slot] = bindCandidate(candidate, c)
-	}
-	if closeQuestions {
-		if err = review.CloseQuestions(w.tx, c, "Questions answered."); err != nil {
-			return err
-		}
+	if err = w.replaceReviewCandidates(patch, &c, slots); err != nil {
+		return err
 	}
 	if patch.Summary != "" {
 		if _, err = w.put(domain.Entry{Kind: domain.EntryMinder, Text: patch.Summary}); err != nil {
@@ -136,4 +109,40 @@ func bindCandidate(candidate domain.CaptureCandidate, c domain.Capture) domain.C
 	candidate.Proposal.CandidateID = candidate.ID
 	candidate.Proposal.CaptureRevision = candidate.Revision
 	return candidate
+}
+
+func (w *turnWriter) replaceReviewCandidates(patch domain.ReviewPatch, c *domain.Capture, slots map[string]int) error {
+	var err error
+	closeQuestions, seen := false, map[string]bool{}
+	for _, candidate := range patch.Candidates {
+		if candidate.ID == "" {
+			candidate.ID = domain.NewID()
+			c.Candidates = append(c.Candidates, bindCandidate(candidate, *c))
+			continue
+		}
+		slot, ok := slots[candidate.ID]
+		if !ok || seen[candidate.ID] {
+			return domain.ErrConflict
+		}
+		seen[candidate.ID] = true
+		old := c.Candidates[slot]
+		if old.State == domain.CandidateConfirmed || old.State == domain.CandidateDiscarded || candidate.Revision != old.Revision {
+			return domain.ErrConflict
+		}
+		if err = review.WithdrawPreview(w.tx, old.ChangeID); err != nil {
+			return err
+		}
+		closeQuestions = closeQuestions || old.State == domain.CandidateNeedsAnswer
+		if len(candidate.Evidence) == 0 {
+			candidate.Evidence = old.Evidence
+		}
+		c.Candidates[slot] = bindCandidate(candidate, *c)
+	}
+	if closeQuestions {
+		if err = review.CloseQuestions(w.tx, *c, "Questions answered."); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

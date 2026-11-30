@@ -33,20 +33,26 @@ func TestEventDates(t *testing.T) {
 }
 func TestFlightZones(t *testing.T) {
 	var i Item
-	json.Unmarshal([]byte(`{"title":"Flight","status":"open","kind":"event","start_at":"2026-11-01T12:00:00+01:00","end_at":"2026-11-01T14:00:00-05:00","start_timezone":"Europe/Amsterdam","end_timezone":"America/New_York"}`), &i)
+	if err := json.Unmarshal([]byte(`{"title":"Flight","status":"open","kind":"event","start_at":"2026-11-01T12:00:00+01:00","end_at":"2026-11-01T14:00:00-05:00","start_timezone":"Europe/Amsterdam","end_timezone":"America/New_York"}`), &i); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if err := Validate(&i); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(i)
 	var out map[string]any
-	json.Unmarshal(b, &out)
+	if err := json.Unmarshal(b, &out); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if out["end_at"] != "2026-11-01T19:00:00Z" || i.DurationMinutes != 480 {
 		t.Fatalf("flight %#v", out)
 	}
 }
 func TestCalendarOverlap(t *testing.T) {
 	var i Item
-	json.Unmarshal([]byte(`{"title":"Stay","status":"open","start_date":"2026-10-28","end_date":"2026-11-03"}`), &i)
+	if err := json.Unmarshal([]byte(`{"title":"Stay","status":"open","start_date":"2026-10-28","end_date":"2026-11-03"}`), &i); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	from, _ := time.Parse(time.RFC3339, "2026-11-01T00:00:00Z")
 	if !Overlaps(i, from, from.Add(24*time.Hour), time.UTC) {
 		t.Fatal("stay missing on occupied day")

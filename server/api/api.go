@@ -120,7 +120,9 @@ func write(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		noteError(w, err)
+	}
 }
 func fail(w http.ResponseWriter, err error) {
 	status := 500
@@ -341,7 +343,10 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, entry := range entries {
 			b, _ := json.Marshal(entry)
-			http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Second))
+			if !streamDeadline(w) {
+				reason = "deadline_error"
+				return false
+			}
 			if _, e = fmt.Fprintf(w, "id: %d\nevent: entry\ndata: %s\n\n", entry.Cursor, b); e != nil {
 				reason = "write_error"
 				noteError(w, e)
@@ -366,7 +371,10 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ping.C:
-			http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Second))
+			if !streamDeadline(w) {
+				reason = "deadline_error"
+				return
+			}
 			if _, e := fmt.Fprint(w, "event: ping\ndata: {}\n\n"); e != nil {
 				reason = "write_error"
 				noteError(w, e)
@@ -396,4 +404,14 @@ func (s *Server) setReminders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	write(w, http.StatusOK, entry)
+}
+
+// streamDeadline allows test and middleware writers without deadline support.
+func streamDeadline(w http.ResponseWriter) bool {
+	err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Second))
+	if err != nil && !errors.Is(err, http.ErrNotSupported) {
+		noteError(w, err)
+		return false
+	}
+	return true
 }

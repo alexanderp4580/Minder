@@ -26,7 +26,9 @@ func TestColourPreviewConfirmDiscardUndoAndConflict(t *testing.T) {
 	if len(items) != 0 {
 		t.Fatal("picker saved before Confirm")
 	}
-	c.Confirm(created.Change.ID)
+	if _, err := c.Confirm(created.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ = s.Items()
 	item := items[0]
 	if item.Color != "teal" || item.LocationKind != "label" {
@@ -39,7 +41,9 @@ func TestColourPreviewConfirmDiscardUndoAndConflict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Discard(p.Change.ID)
+	if _, err := c.Discard(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ = s.Items()
 	if items[0].Color != "teal" {
 		t.Fatal("discard changed item")
@@ -60,7 +64,9 @@ func TestColourPreviewConfirmDiscardUndoAndConflict(t *testing.T) {
 		t.Fatal("Undo lost colour")
 	}
 	p, _ = c.Preview(domain.Proposal{Action: "update_item", ItemID: item.ID, ExpectedVersion: items[0].Version, Title: "Party updated"})
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ = s.Items()
 	if items[0].Color != "teal" {
 		t.Fatal("unrelated edit lost colour")
@@ -72,13 +78,17 @@ func TestLocationClassificationDoesNotFollowAChangedLocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := s.Items()
 	p, err = c.Preview(domain.Proposal{Action: "update_item", ItemID: items[0].ID, ExpectedVersion: items[0].Version, Location: "Home"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ = s.Items()
 	if items[0].LocationKind != "" {
 		t.Fatal("changed label inherited address kind", items[0])

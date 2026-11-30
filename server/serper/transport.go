@@ -40,7 +40,7 @@ func (t transport) post(ctx context.Context, path string, payload map[string]any
 	if err != nil {
 		return nil, 0, errors.New("the lookup service did not answer")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }() // Read-only cleanup; the read error is handled below.
 	if resp.StatusCode != http.StatusOK {
 		return nil, resp.StatusCode, fmt.Errorf("the lookup service answered with status %d", resp.StatusCode)
 	}

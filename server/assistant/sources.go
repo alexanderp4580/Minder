@@ -33,7 +33,7 @@ func (l *loop) readTool(ctx context.Context, call Call) (string, []Message, erro
 	}
 	if call.Arguments != "" {
 		if err := json.Unmarshal([]byte(call.Arguments), &args); err != nil {
-			return toolError("The arguments were unreadable."), nil, nil
+			return toolError("The arguments were unreadable."), nil, nil //nolint:nilerr // Invalid tool input is a result the model can correct.
 		}
 	}
 	switch call.Name {
@@ -165,6 +165,37 @@ func (l *loop) checkReview(calls []Call) string {
 	if !known && patch.ExpectedRevision != 0 {
 		return "This source has no review yet. Use expected_revision 0."
 	}
+	problems = l.reviewCandidateProblems(&patch, existing)
+	if len(problems) > 0 {
+		return "The review was not accepted. " + strings.Join(problems, " ") + " Fix these and call propose_review again."
+	}
+	l.normalizeReview(&patch)
+	l.patch = &patch
+	return ""
+}
+
+// checkEvidence checks mechanically that each excerpt is a literal quote from the part it names.
+// It does not judge whether the quote supports a field.
+func checkEvidence(evidence []domain.CaptureEvidence, document domain.CaptureDocument) string {
+	if len(evidence) == 0 {
+		return "has no evidence."
+	}
+	for _, e := range evidence {
+		found := false
+		for _, part := range document.Parts {
+			if e.Part == part.ID && e.Excerpt != "" && (strings.HasPrefix(part.MediaType, "image/") || strings.Contains(part.Text, e.Excerpt)) {
+				found = true
+			}
+		}
+		if !found {
+			return fmt.Sprintf("cites evidence that is not in the source (part %q). Use the exact part ID and one literal quote per entry.", e.Part)
+		}
+	}
+	return ""
+}
+
+func (l *loop) reviewCandidateProblems(patch *domain.ReviewPatch, existing domain.Capture) []string {
+	var problems []string
 	document, haveDocument := l.documents[patch.SourceID]
 	byID := map[string]domain.CaptureCandidate{}
 	for _, candidate := range existing.Candidates {
@@ -200,30 +231,6 @@ func (l *loop) checkReview(calls []Call) string {
 			}
 		}
 	}
-	if len(problems) > 0 {
-		return "The review was not accepted. " + strings.Join(problems, " ") + " Fix these and call propose_review again."
-	}
-	l.normalizeReview(&patch)
-	l.patch = &patch
-	return ""
-}
 
-// checkEvidence checks mechanically that each excerpt is a literal quote from the part it names.
-// It does not judge whether the quote supports a field.
-func checkEvidence(evidence []domain.CaptureEvidence, document domain.CaptureDocument) string {
-	if len(evidence) == 0 {
-		return "has no evidence."
-	}
-	for _, e := range evidence {
-		found := false
-		for _, part := range document.Parts {
-			if e.Part == part.ID && e.Excerpt != "" && (strings.HasPrefix(part.MediaType, "image/") || strings.Contains(part.Text, e.Excerpt)) {
-				found = true
-			}
-		}
-		if !found {
-			return fmt.Sprintf("cites evidence that is not in the source (part %q). Use the exact part ID and one literal quote per entry.", e.Part)
-		}
-	}
-	return ""
+	return problems
 }

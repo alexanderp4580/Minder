@@ -8,7 +8,7 @@ RUN flutter pub get
 COPY app/ ./
 RUN flutter build web --release --no-wasm-dry-run
 
-FROM docker.io/library/golang:1.27.2-bookworm AS server
+FROM docker.io/library/golang:1.27.4-bookworm@sha256:8c4f7ee39e95f12739404475e5be21f2be462ddeb4470eb0f88f5edbd330a375 AS server
 WORKDIR /build
 COPY server/go.mod server/go.sum ./
 RUN go mod download

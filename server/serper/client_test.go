@@ -17,9 +17,13 @@ func serperAt(t *testing.T, status int, body string) (*Client, *recorded) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen.count++
 		seen.path = r.URL.Path
-		json.NewDecoder(r.Body).Decode(&seen.payload)
+		if err := json.NewDecoder(r.Body).Decode(&seen.payload); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 		w.WriteHeader(status)
-		w.Write([]byte(body))
+		if _, err := w.Write([]byte(body)); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	t.Cleanup(srv.Close)
 	return &Client{Key: "serper-secret", URL: srv.URL}, seen

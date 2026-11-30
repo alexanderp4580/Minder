@@ -31,7 +31,7 @@ func TestConfirmPropagatesStorageFailureInsteadOfInventingAConflict(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }() // Test cleanup; operation errors are checked separately.
 	service := command.New(database)
 	preview, err := service.Preview(domain.Proposal{Action: "create_item", Title: "Original"})
 	if err != nil {

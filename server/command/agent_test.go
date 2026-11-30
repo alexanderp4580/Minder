@@ -27,7 +27,9 @@ func newAgent(t *testing.T) agentFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() {
+		_ = db.Close() // Test cleanup; operation errors are checked separately.
+	})
 	if err = db.RegisterDevice("phone", "token"); err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +320,9 @@ func TestAConfirmedOrDiscardedCandidateCannotBeWritten(t *testing.T) {
 	c := f.capture(t)
 	update := candidate(idOf(c, "Dentist"), "Dentist", "")
 	update.Revision, update.Proposal.DurationMinutes = c.Candidates[0].Revision, 60
-	f.commands.CommitAgentTurn(turn, domain.AgentOutcome{TurnID: turn.ID, Review: &domain.ReviewPatch{SourceID: "mail", ExpectedRevision: c.Revision, Candidates: []domain.CaptureCandidate{update}}})
+	if _, err := f.commands.CommitAgentTurn(turn, domain.AgentOutcome{TurnID: turn.ID, Review: &domain.ReviewPatch{SourceID: "mail", ExpectedRevision: c.Revision, Candidates: []domain.CaptureCandidate{update}}}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	c = f.capture(t)
 	if _, err := f.commands.Discard(c.Candidates[0].ChangeID); err != nil {
 		t.Fatal(err)
@@ -420,7 +424,9 @@ func TestAReviewOfPastedTextCreatesItsSourceAndReviewOnFirstPublication(t *testi
 		t.Fatalf("%+v %v", c, err)
 	}
 	var ref domain.SourceRef
-	f.db.Transact(func(tx port.Transaction) (e error) { ref, e = tx.Source(entryID); return })
+	if err := f.db.Transact(func(tx port.Transaction) (e error) { ref, e = tx.Source(entryID); return }); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if ref.Kind != domain.SourceChat || ref.EntryID != entryID || ref.CaptureID != entryID || ref.Deleted {
 		t.Fatalf("%+v", ref)
 	}
@@ -432,7 +438,9 @@ func TestAReviewOfPastedTextCreatesItsSourceAndReviewOnFirstPublication(t *testi
 func TestAReviewOfADeletedOrMissingSourceIsRefused(t *testing.T) {
 	f := newAgent(t)
 	f.publish(t)
-	f.db.Transact(func(tx port.Transaction) error { return tx.RedactCapture("mail") })
+	if err := f.db.Transact(func(tx port.Transaction) error { return tx.RedactCapture("mail") }); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	turn := f.owner(t, "More")
 	patch := &domain.ReviewPatch{SourceID: "mail", ExpectedRevision: 1, Candidates: []domain.CaptureCandidate{candidate("", "X", "")}}
 	_, err := f.commands.CommitAgentTurn(turn, domain.AgentOutcome{TurnID: turn.ID, Review: patch})
@@ -494,10 +502,12 @@ func TestFailingAnArrivalFailsTheSourceWithOneReportAndOnePush(t *testing.T) {
 func TestFailingAnArrivalForADeletedSourceWritesNothingVisible(t *testing.T) {
 	f := newAgent(t)
 	turn := f.arrive(t)
-	f.db.Transact(func(tx port.Transaction) error {
+	if err := f.db.Transact(func(tx port.Transaction) error {
 		c, _ := tx.Capture("mail")
 		return tx.PutCapture(domain.Capture{ID: "mail", Deleted: true, Revision: c.Revision + 1, EntryID: c.EntryID})
-	})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	before, _ := f.db.History(0, 50)
 	f.failTurn(t, turn, errors.New("boom"))
 	after, _ := f.db.History(0, 50)
@@ -509,7 +519,9 @@ func TestFailingAnArrivalForADeletedSourceWritesNothingVisible(t *testing.T) {
 func TestAQuestionAboutPastedTextDoesNotCallItAnEmail(t *testing.T) {
 	f := newAgent(t)
 	entry, _ := f.db.AddEntry(domain.Entry{Kind: "user", Text: "Dentist on 20 November at 10:00."})
-	f.db.EnqueueAgentTurn(domain.AgentTurn{ID: "t", Kind: domain.TurnOwner}, &domain.Entry{Kind: "user", Text: "Review this"})
+	if _, _, err := f.db.EnqueueAgentTurn(domain.AgentTurn{ID: "t", Kind: domain.TurnOwner}, &domain.Entry{Kind: "user", Text: "Review this"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	turn := f.claim(t)
 	ask := candidate("", "Dentist", "How long will it take?")
 	ask.Evidence = []domain.CaptureEvidence{{Part: "text", Excerpt: "Dentist"}}

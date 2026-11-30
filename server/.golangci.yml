@@ -1,0 +1,38 @@
+version: '2'
+run:
+  timeout: 5m
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - unused
+    - ineffassign
+    - errcheck
+    - bodyclose
+    - sqlclosecheck
+    - rowserrcheck
+    - errorlint
+    - durationcheck
+    - nilerr
+    - nilnesserr
+    - copyloopvar
+    - gocyclo
+    - nolintlint
+  settings:
+    staticcheck:
+      checks: ["SA*", "S1*"]
+    gocyclo:
+      min-complexity: 20
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    presets: []
+    rules:
+      # Test branch counts measure assertions and fixture cases, not runtime policy.
+      - path: _test\.go$
+        linters: [gocyclo]
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

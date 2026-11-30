@@ -62,7 +62,7 @@ func (t *Trace) write(ctx context.Context, callID, event string, data any) error
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }() // Best-effort cleanup after a failed private trace write.
 	encodeErr := json.NewEncoder(f).Encode(record)
 	closeErr := f.Close()
 	if encodeErr != nil {

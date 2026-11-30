@@ -18,7 +18,9 @@ func openTemp(t *testing.T) *Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	return s
 }
 
@@ -56,9 +58,13 @@ func TestFindSourcesMatchesLabelSenderAndChatTextBeyondRecentHistory(t *testing.
 	s := openTemp(t)
 	putSource(t, s, domain.SourceRef{ID: "m1", Kind: domain.SourceEmail, CaptureID: "m1", Label: "Dentist checkup", Sender: "clinic@example.com"})
 	putSource(t, s, domain.SourceRef{ID: "m2", Kind: domain.SourceEmail, CaptureID: "m2", Label: "Flight", Sender: "air@example.com"})
-	s.AddEntry(domain.Entry{ID: "c1", Kind: "user", Text: "Remember the plumber on 3 March"})
+	if _, err := s.AddEntry(domain.Entry{ID: "c1", Kind: "user", Text: "Remember the plumber on 3 March"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	for n := range 60 { // pushes every earlier entry out of the recent history window
-		s.AddEntry(domain.Entry{Kind: "minder", Text: fmt.Sprint("filler ", n)})
+		if _, err := s.AddEntry(domain.Entry{Kind: "minder", Text: fmt.Sprint("filler ", n)}); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}
 	for query, want := range map[string]string{"dentist": "m1", "AIR@": "m2", "plumber": "c1", "nothing": ""} {
 		got, err := s.FindSources(query)
@@ -84,7 +90,9 @@ func TestFindSourcesTreatsPercentAndUnderscoreLiterally(t *testing.T) {
 func TestFindSourcesSkipsDeletedSourcesAndListsAPublishedChatSourceOnce(t *testing.T) {
 	s := openTemp(t)
 	putSource(t, s, domain.SourceRef{ID: "m1", Kind: domain.SourceEmail, CaptureID: "m1", Label: "Dentist", Deleted: true})
-	s.AddEntry(domain.Entry{ID: "c1", Kind: "user", Text: "Dentist on Friday"})
+	if _, err := s.AddEntry(domain.Entry{ID: "c1", Kind: "user", Text: "Dentist on Friday"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	putSource(t, s, domain.SourceRef{ID: "c1", Kind: domain.SourceChat, EntryID: "c1", Label: "Dentist on Friday"})
 	got, err := s.FindSources("dentist")
 	if err != nil || ids(got) != "c1" {
@@ -126,12 +134,13 @@ INSERT INTO capture(id,body) VALUES('live','{"id":"live","subject":"Dentist","se
 PRAGMA user_version=5`); err != nil {
 		t.Fatal(err)
 	}
-	old.Close()
+	_ = old.Close() // Test cleanup; operation errors are checked separately.
+
 	s, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	if entries, _ := s.History(0, 5); len(entries) != 1 || entries[0].Text != "Kept" {
 		t.Fatalf("chat lost: %+v", entries)
 	}
@@ -157,7 +166,9 @@ PRAGMA user_version=5`); err != nil {
 func TestRedactingACaptureDeletesItsSourceAndForgetsItsDetails(t *testing.T) {
 	s := openTemp(t)
 	putSource(t, s, domain.SourceRef{ID: "m1", Kind: domain.SourceEmail, CaptureID: "m1", Label: "Dentist", Sender: "clinic@example.com"})
-	s.AddEntry(domain.Entry{ID: "c1", Kind: "user", Text: "Dentist on Friday, SECRETDETAIL"})
+	if _, err := s.AddEntry(domain.Entry{ID: "c1", Kind: "user", Text: "Dentist on Friday, SECRETDETAIL"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	putSource(t, s, domain.SourceRef{ID: "c1", Kind: domain.SourceChat, EntryID: "c1", CaptureID: "c1", Label: "Dentist on Friday"})
 	err := s.Transact(func(tx port.Transaction) error {
 		if err := tx.RedactCapture("m1"); err != nil {
@@ -169,7 +180,16 @@ func TestRedactingACaptureDeletesItsSourceAndForgetsItsDetails(t *testing.T) {
 		t.Fatal(err)
 	}
 	var email, chat domain.SourceRef
-	s.Transact(func(tx port.Transaction) (e error) { email, e = tx.Source("m1"); chat, e = tx.Source("c1"); return })
+	if err := s.Transact(func(tx port.Transaction) (e error) {
+		email, e = tx.Source("m1")
+		if e != nil {
+			return e
+		}
+		chat, e = tx.Source("c1")
+		return
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if !email.Deleted || email.Label != "" || email.Sender != "" || !chat.Deleted || chat.Label != "" {
 		t.Fatalf("%+v %+v", email, chat)
 	}

@@ -46,17 +46,7 @@ func NormalizeBookingDetails(item *Item, clear ...string) {
 			continue
 		}
 		label, value := strings.ToLower(strings.TrimSpace(match[1])), strings.TrimSpace(match[2])
-		key := bookingNoteLabels[label]
-		if label == "contact" {
-			switch {
-			case isBookingPhone(value):
-				key = "phone"
-			case bookingEmail.MatchString(value):
-				key = "email"
-			case strings.HasPrefix(value, "https://") || strings.HasPrefix(value, "www."):
-				key = "website"
-			}
-		}
+		key := bookingKey(label, value)
 		if spaced && key == "phone" && !isBookingPhone(value) {
 			remaining = append(remaining, raw)
 			continue
@@ -94,4 +84,19 @@ func isBookingPhone(value string) bool {
 		}
 	}
 	return digits >= 7 && digits <= 15
+}
+
+func bookingKey(label, value string) string {
+	key := bookingNoteLabels[label]
+	if label == "contact" {
+		switch {
+		case isBookingPhone(value):
+			key = "phone"
+		case bookingEmail.MatchString(value):
+			key = "email"
+		case strings.HasPrefix(value, "https://") || strings.HasPrefix(value, "www."):
+			key = "website"
+		}
+	}
+	return key
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -98,7 +99,7 @@ func first(records []map[string]any, msg string) map[string]any {
 func TestReplyLogsEachStageAndTheOutcome(t *testing.T) {
 	logs := capture(t)
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	f := &fakeModel{r: Response{Calls: []Call{{ID: "c", Name: "propose_create", Arguments: `{"title":"PRIVATEPLUMBER","due_at":"2026-11-12T09:00:00Z"}`}}, CostUSD: 0.002}}
 	a := New(s, f, 5, 1.1)
 	if _, e := replyIn(t, domain.WithTrace(context.Background(), "reply-1"), a, s, "Call PRIVATEPLUMBER"); e != nil {
@@ -129,10 +130,14 @@ func TestReplyLogsEachStageAndTheOutcome(t *testing.T) {
 func TestBudgetBlockIsLoggedWithNumbers(t *testing.T) {
 	logs := capture(t)
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	defer s.Close()
-	s.RecordUsage(5, map[string]any{})
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
+	if err := s.RecordUsage(5, map[string]any{}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	a := New(s, &fakeModel{}, 5, 1)
-	reply(t, a, s, "Hi")
+	if _, err := reply(t, a, s, "Hi"); !errors.Is(err, domain.ErrLimit) {
+		t.Errorf("expected budget error: %v", err)
+	}
 	r := first(logs(), "assistant reply blocked")
 	if r == nil || r["reason"] != "monthly_limit" || r["month_cost_eur"] != float64(5) || r["limit_eur"] != float64(5) {
 		t.Fatalf("block not logged: %v", r)
@@ -142,7 +147,7 @@ func TestBudgetBlockIsLoggedWithNumbers(t *testing.T) {
 func TestModelFailureAndBadProposalAreLogged(t *testing.T) {
 	logs := capture(t)
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	f := &fakeModel{r: Response{Calls: []Call{{ID: "c", Name: "mystery_tool", Arguments: `{}`}}, CostUSD: 0.001}}
 	a := New(s, f, 5, 1)
 	if _, e := reply(t, a, s, "x"); e == nil {

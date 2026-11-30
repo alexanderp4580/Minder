@@ -88,7 +88,9 @@ func TestModelFailuresLogTheCause(t *testing.T) {
 	logs := capture(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(402)
-		w.Write([]byte(`{"error":{"message":"insufficient credits","code":402}}`))
+		if _, err := w.Write([]byte(`{"error":{"message":"insufficient credits","code":402}}`)); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer srv.Close()
 	m := &Client{Key: "k", URL: srv.URL}
@@ -121,11 +123,15 @@ func TestProviderErrorBodyStaysOutOfOrdinaryLogs(t *testing.T) {
 	logs := capture(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
-		w.Write([]byte(`{"error":"PRIVATE_EMAIL reflected by provider"}`))
+		if _, err := w.Write([]byte(`{"error":"PRIVATE_EMAIL reflected by provider"}`)); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer srv.Close()
 	m := &Client{Key: "secret", URL: srv.URL}
-	m.Complete(context.Background(), []assistant.Message{{Role: "user", Content: "PRIVATE_EMAIL"}})
+	if _, err := m.Complete(context.Background(), []assistant.Message{{Role: "user", Content: "PRIVATE_EMAIL"}}); err == nil {
+		t.Error("expected the injected failure")
+	}
 	b, _ := json.Marshal(logs())
 	if strings.Contains(string(b), "PRIVATE_EMAIL") {
 		t.Fatal("provider echoed private content into ordinary logs")
@@ -135,12 +141,16 @@ func TestProviderErrorBodyStaysOutOfOrdinaryLogs(t *testing.T) {
 func TestUnreadableAndTruncatedRepliesAreLogged(t *testing.T) {
 	logs := capture(t)
 	m := provider(t, `not json`, nil)
-	m.Complete(context.Background(), []assistant.Message{{Role: "user", Content: "hi"}})
+	if _, err := m.Complete(context.Background(), []assistant.Message{{Role: "user", Content: "hi"}}); err == nil {
+		t.Error("expected the injected failure")
+	}
 	if r := first(logs(), "model reply rejected"); r == nil || r["reason"] != "unreadable" {
 		t.Fatalf("unreadable reply not logged: %v", r)
 	}
 	m = provider(t, `{"choices":[{"finish_reason":"length","message":{"content":"x"}}],"usage":{"cost":0.1}}`, nil)
-	m.Complete(context.Background(), []assistant.Message{{Role: "user", Content: "hi"}})
+	if _, err := m.Complete(context.Background(), []assistant.Message{{Role: "user", Content: "hi"}}); err == nil {
+		t.Error("expected the injected failure")
+	}
 	var cut map[string]any
 	for _, l := range logs() {
 		if l["msg"] == "model reply rejected" && l["reason"] == "truncated" {

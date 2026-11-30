@@ -52,7 +52,7 @@ func (t *Tx) SourcesForItem(id string) ([]string, error) {
 	if e != nil {
 		return nil, e
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }() // Rows.Err is checked before success.
 	out := []string{}
 	for rows.Next() {
 		var id string
@@ -174,7 +174,7 @@ func (s *Store) CaptureDeliveries(now time.Time) ([]domain.CaptureDelivery, erro
 	if e != nil {
 		return nil, e
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }() // Rows.Err is checked before success.
 	out := []domain.CaptureDelivery{}
 	for rows.Next() {
 		var d domain.CaptureDelivery
@@ -206,7 +206,7 @@ func (s *Store) CaptureIDs() (map[string]bool, error) {
 	if e != nil {
 		return nil, e
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }() // Rows.Err is checked before success.
 	known := map[string]bool{}
 	for rows.Next() {
 		var id string
@@ -242,7 +242,7 @@ func (s *Store) itemSourceIDs(item string) ([]string, error) {
 	if e != nil {
 		return nil, e
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }() // Rows.Err is checked before success.
 	out := []string{}
 	for rows.Next() {
 		var id string

@@ -73,11 +73,15 @@ func fixture(t *testing.T) (*store.Store, time.Time) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
-	now := time.Now().UTC().Truncate(time.Second)
-	s.Write(func(tx *store.Tx) error {
-		return tx.PutItem(domain.Item{ID: "x", Title: "PRIVATEBINS", Status: "open", Version: 1, RemindAt: now.Add(-2 * time.Minute).Format(time.RFC3339), NagMinutes: 15})
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
 	})
+	now := time.Now().UTC().Truncate(time.Second)
+	if err := s.Write(func(tx *store.Tx) error {
+		return tx.PutItem(domain.Item{ID: "x", Title: "PRIVATEBINS", Status: "open", Version: 1, RemindAt: now.Add(-2 * time.Minute).Format(time.RFC3339), NagMinutes: 15})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	return s, now
 }
 
@@ -111,8 +115,12 @@ func TestDeviceRegistrationIsLoggedWithFingerprint(t *testing.T) {
 func TestFiredReminderIsLoggedWithLatenessAndQueuedDeliveries(t *testing.T) {
 	logs := capture(t)
 	s, now := fixture(t)
-	s.RegisterDevice("p1", "token-one-0123456789")
-	s.RegisterDevice("p2", "token-two-0123456789")
+	if err := s.RegisterDevice("p1", "token-one-0123456789"); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
+	if err := s.RegisterDevice("p2", "token-two-0123456789"); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if e := New(s).ScheduleDue(now); e != nil {
 		t.Fatal(e)
 	}
@@ -135,7 +143,9 @@ func TestReminderActionsAreLogged(t *testing.T) {
 	logs := capture(t)
 	s, now := fixture(t)
 	svc := New(s)
-	svc.ScheduleDue(now)
+	if err := svc.ScheduleDue(now); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	active, _ := s.ActiveReminders()
 	if _, e := svc.Act(active[0].Reminder.ID, "snooze15", now); e != nil {
 		t.Fatal(e)
@@ -164,7 +174,9 @@ func (r recordingSender) Send(context.Context, string, map[string]string) (bool,
 func TestWorkerLogsEveryDeliveryOutcome(t *testing.T) {
 	logs := capture(t)
 	s, now := fixture(t)
-	s.RegisterDevice("p1", "token-one-0123456789")
+	if err := s.RegisterDevice("p1", "token-one-0123456789"); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	w := Worker{Repository: s, Scheduler: New(s), Sender: recordingSender{err: errors.New("Firebase did not accept delivery")}}
 	if e := w.Tick(context.Background(), now); e != nil {
 		t.Fatal(e)
@@ -174,15 +186,21 @@ func TestWorkerLogsEveryDeliveryOutcome(t *testing.T) {
 		t.Fatalf("failed delivery not logged: %v", r)
 	}
 	w.Sender = recordingSender{}
-	w.Tick(context.Background(), now.Add(time.Minute))
+	if err := w.Tick(context.Background(), now.Add(time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if ok := first(logs(), "push delivered"); ok == nil || ok["device_id"] != "p1" || ok["occurrence_id"] == "" {
 		t.Fatalf("delivered not logged: %v", ok)
 	}
-	s.Write(func(tx *store.Tx) error {
+	if err := s.Write(func(tx *store.Tx) error {
 		return tx.PutItem(domain.Item{ID: "y", Title: "B", Status: "open", Version: 1, RemindAt: now.Add(-time.Minute).Format(time.RFC3339)})
-	})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	w.Sender = recordingSender{invalid: true, err: errors.New("unregistered")}
-	w.Tick(context.Background(), now.Add(2*time.Minute))
+	if err := w.Tick(context.Background(), now.Add(2*time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if g := first(logs(), "push device removed"); g == nil || g["device_id"] != "p1" || g["reason"] != "token rejected by Firebase" {
 		t.Fatalf("token removal not logged: %v", g)
 	}
@@ -202,7 +220,9 @@ func TestWorkerLogsTickFailuresWithCauseAndMissingSender(t *testing.T) {
 	}
 	logs2 := capture(t)
 	w = Worker{Repository: s, Scheduler: New(s)}
-	w.Tick(context.Background(), now)
+	if err := w.Tick(context.Background(), now); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if m := first(logs2(), "reminder tick"); m == nil || m["push_sender"] != false {
 		t.Fatalf("missing sender not reported: %v", m)
 	}
@@ -211,10 +231,16 @@ func TestWorkerLogsTickFailuresWithCauseAndMissingSender(t *testing.T) {
 func TestHeartbeatReportsQueueState(t *testing.T) {
 	logs := capture(t)
 	s, now := fixture(t)
-	s.RegisterDevice("p1", "token-one-0123456789")
+	if err := s.RegisterDevice("p1", "token-one-0123456789"); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	w := Worker{Repository: s, Scheduler: New(s), Sender: recordingSender{}, Heartbeat: time.Nanosecond}
-	w.Tick(context.Background(), now)
-	w.Tick(context.Background(), now.Add(time.Second))
+	if err := w.Tick(context.Background(), now); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
+	if err := w.Tick(context.Background(), now.Add(time.Second)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	h := first(logs(), "reminder worker heartbeat")
 	if h == nil || h["devices"] != float64(1) || h["items"] != float64(1) || h["push_sender"] != true || h["deliveries_pending"] == nil || h["schedules_active"] == nil {
 		t.Fatalf("heartbeat incomplete: %v", h)

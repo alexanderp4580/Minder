@@ -75,7 +75,10 @@ func TestShutdownIsLogged(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	cancel()
 	select {
-	case <-done:
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("serve did not stop")
 	}

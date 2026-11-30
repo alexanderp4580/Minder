@@ -88,7 +88,7 @@ func (v *cloudflareVerifier) key(kid string) (*rsa.PublicKey, error) {
 		slog.Error("signing key fetch failed", "error", e, "duration_ms", time.Since(started).Milliseconds())
 		return nil, e
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }() // Read-only cleanup; the read error is handled below.
 	if res.StatusCode != 200 {
 		slog.Error("signing key fetch failed", "status", res.StatusCode, "duration_ms", time.Since(started).Milliseconds())
 		return nil, errors.New("keys unavailable")

@@ -16,7 +16,7 @@ func TestColourRoutesKeepChangesPendingAndRejectStaleVersions(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	c := command.New(s)
 	h := testServer(t, s, c, replier{s}, nil, "")
 	post := func(url, body string) *httptest.ResponseRecorder {
@@ -34,7 +34,9 @@ func TestColourRoutesKeepChangesPendingAndRejectStaleVersions(t *testing.T) {
 			t.Fatal(body, w.Code)
 		}
 	}
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := s.Items()
 	item := items[0]
 	route = "/v1/items/" + item.ID + "/color"

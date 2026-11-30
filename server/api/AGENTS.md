@@ -10,7 +10,7 @@ Routes, auth admission, body/range validation, response/error encoding, SSE and 
 
 Depend on query, command, message (accept and answer), reminder and authentication interfaces. Do not import adapters.
 Only health and the OAuth logo are public. Same-origin checks protect browser writes.
-Unknown API paths return 404. Stream durable cursors with 20-second pings.
+Unknown API paths return 404. Stream durable cursors with 20-second pings. Record response encoding and download errors in the request log. Stream writes tolerate unsupported deadline controls, and end on other deadline errors. Preserve the exact `http.ErrAbortHandler` panic identity used by net/http.
 Expose fixed messages for internal/model failures. Serve only named branding files.
 `ServeHTTP` writes one `http request` line per request with status, size, duration, auth outcome and the real error cause. Handlers add inputs and output counts with `note`, never message text or secrets. Health checks log at debug.
 

@@ -128,7 +128,9 @@ func TestSigningKeyFetchIsLogged(t *testing.T) {
 	logs := capture(t)
 	key, _ := rsa.GenerateKey(rand.Reader, 2048)
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{{"Kid": "k1", "N": base64.RawURLEncoding.EncodeToString(key.N.Bytes()), "E": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes())}}})
+		if err := json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{{"Kid": "k1", "N": base64.RawURLEncoding.EncodeToString(key.N.Bytes()), "E": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes())}}}); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer srv.Close()
 	v := &cloudflareVerifier{Issuer: srv.URL, Audience: "aud", Email: "o@example.com", Client: srv.Client()}

@@ -177,10 +177,12 @@ func (s *Server) captureAttachment(w http.ResponseWriter, r *http.Request) {
 		fail(w, domain.ErrNotFound)
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // Read-only cleanup; the read error is handled below.
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", a.MediaType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(a.Name)}))
-	io.Copy(w, f)
+	if _, err := io.Copy(w, f); err != nil {
+		noteError(w, err)
+	}
 }

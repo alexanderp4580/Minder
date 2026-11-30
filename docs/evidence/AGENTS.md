@@ -1,6 +1,6 @@
 # Purpose
 
-Verification evidence, including the Flutter quality audit and gate controls.
+Verification evidence, including Go and Flutter quality checks and gate controls.
 
 # Ownership
 

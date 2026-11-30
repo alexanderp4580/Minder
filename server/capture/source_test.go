@@ -91,11 +91,13 @@ func TestADeletedCaptureIsUnavailableEvenWithoutAFlaggedReference(t *testing.T) 
 	f := newFixture(t)
 	id := f.ingest(t, "m", mixedMail)
 	f.prepare(t)
-	f.db.Transact(func(tx port.Transaction) error {
+	if err := f.db.Transact(func(tx port.Transaction) error {
 		c, _ := tx.Capture(id)
 		c.Deleted = true
 		return tx.PutCapture(c)
-	})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if _, err := f.svc.ReadSource(context.Background(), id); !errors.Is(err, domain.ErrSourceUnavailable) {
 		t.Fatal(err)
 	}

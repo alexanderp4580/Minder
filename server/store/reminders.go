@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -14,16 +15,15 @@ func (t *Tx) CloseReminders(itemID string, state domain.ReminderState) error {
 		return e
 	}
 	var ids []string
+	defer func() { _ = rows.Close() }() // Ensure closure on a scan failure.
 	for rows.Next() {
 		var id string
 		if e = rows.Scan(&id); e != nil {
-			rows.Close()
 			return e
 		}
 		ids = append(ids, id)
 	}
-	e = rows.Err()
-	rows.Close()
+	e = errors.Join(rows.Err(), rows.Close())
 	if e != nil {
 		return e
 	}
@@ -107,7 +107,9 @@ func (s *Store) RegisterDevice(id, token string) error {
 		}
 		backfilled, _ := queued.RowsAffected()
 		var total int
-		t.tx.QueryRow("SELECT COUNT(*) FROM push_device").Scan(&total)
+		if e := t.tx.QueryRow("SELECT COUNT(*) FROM push_device").Scan(&total); e != nil {
+			return e
+		}
 		slog.Info("push device registered", "device_id", id, "token_len", len(token), "token_fp", domain.Fingerprint(token), "queued_deliveries", backfilled, "devices_total", total)
 		return nil
 	})
@@ -120,7 +122,7 @@ func (s *Store) Deliveries(now time.Time) ([]domain.Delivery, error) {
 	if e != nil {
 		return nil, e
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }() // Rows.Err is checked before success.
 	out := []domain.Delivery{}
 	for rows.Next() {
 		var d domain.Delivery

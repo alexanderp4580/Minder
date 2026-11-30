@@ -44,13 +44,17 @@ func TestListNamesKeepOneSpelling(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	c.Confirm(pv.Change.ID)
+	if _, err := c.Confirm(pv.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	lists, _ := database.Lists()
 	if len(lists) != 1 || lists[0] != "Groceries" {
 		t.Fatalf("lists %v", lists)
 	}
 	pv, _ = c.Preview(domain.Proposal{Action: "update_item", ItemID: third.ID, ExpectedVersion: third.Version + 1, ClearList: true})
-	c.Confirm(pv.Change.ID)
+	if _, err := c.Confirm(pv.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := c.repository.Items()
 	for _, i := range items {
 		if i.ID == third.ID && i.List != "" {
@@ -72,11 +76,15 @@ func TestProfileGivesReminderAfterConfirm(t *testing.T) {
 	c, s := setup(t)
 	due := time.Now().Add(3 * time.Hour).UTC()
 	create(t, c, domain.Proposal{Title: "Bins", Profile: "day-event", DueAt: due.Format(time.RFC3339)})
-	reminder.New(s).ScheduleDue(due.Add(-2 * time.Hour))
+	if err := reminder.New(s).ScheduleDue(due.Add(-2 * time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if h, _ := s.History(0, 20); countReminders(h) != 0 {
 		t.Fatal("fired before the profile time")
 	}
-	reminder.New(s).ScheduleDue(due.Add(-59 * time.Minute))
+	if err := reminder.New(s).ScheduleDue(due.Add(-59 * time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if h, _ := s.History(0, 20); countReminders(h) != 1 {
 		t.Fatal("profile reminder missing")
 	}
@@ -189,9 +197,13 @@ func TestLocationIsStoredShownAndLimited(t *testing.T) {
 	if !found {
 		t.Fatalf("fields %+v", pv.Change.Fields)
 	}
-	c.Confirm(pv.Change.ID)
+	if _, err := c.Confirm(pv.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	pv, _ = c.Preview(domain.Proposal{Action: "update_item", ItemID: i.ID, ExpectedVersion: i.Version + 1, ClearLocation: true})
-	c.Confirm(pv.Change.ID)
+	if _, err := c.Confirm(pv.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := c.repository.Items()
 	if items[0].Location != "" {
 		t.Fatal("location not cleared")
@@ -235,9 +247,13 @@ func TestStartDurationAndPriorityRoundTrip(t *testing.T) {
 	if got["duration_minutes"] != "30>45" || got["priority"] != "2>1" {
 		t.Fatalf("fields %v", got)
 	}
-	c.Confirm(pv.Change.ID)
+	if _, err := c.Confirm(pv.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	pv, _ = c.Preview(domain.Proposal{Action: "update_item", ItemID: i.ID, ExpectedVersion: i.Version + 1, ClearStart: true, ClearDuration: true, ClearPriority: true})
-	c.Confirm(pv.Change.ID)
+	if _, err := c.Confirm(pv.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := c.repository.Items()
 	if x := items[0]; x.StartAt != "" || x.DurationMinutes != 0 || x.Priority != 0 {
 		t.Fatalf("not cleared: %+v", x)
@@ -251,11 +267,15 @@ func TestEventProfileRemindsBeforeStart(t *testing.T) {
 	c, s := setup(t)
 	start := time.Now().Add(3 * time.Hour).UTC()
 	create(t, c, domain.Proposal{Title: "Dentist", Profile: "day-event", StartAt: start.Format(time.RFC3339)})
-	reminder.New(s).ScheduleDue(start.Add(-2 * time.Hour))
+	if err := reminder.New(s).ScheduleDue(start.Add(-2 * time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if h, _ := s.History(0, 20); countReminders(h) != 0 {
 		t.Fatal("fired early")
 	}
-	reminder.New(s).ScheduleDue(start.Add(-59 * time.Minute))
+	if err := reminder.New(s).ScheduleDue(start.Add(-59 * time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if h, _ := s.History(0, 20); countReminders(h) != 1 {
 		t.Fatal("start-based reminder missing")
 	}

@@ -111,7 +111,9 @@ func TestMoveTaskRejectsStaleVersionUnknownStatusAndCalendarItems(t *testing.T) 
 		t.Fatal("missing item", err)
 	}
 	p, _ := c.Preview(domain.Proposal{Action: "create_item", Title: "Dentist", DueAt: "2026-12-01T10:00:00+01:00"})
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := s.Items()
 	var dated domain.Item
 	for _, i := range items {
@@ -148,7 +150,9 @@ func TestMovingADoneTaskClosesItsReminderAndReopeningKeepsFutureOnly(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := s.Items()
 	item := items[0]
 	active := func() int {
@@ -201,19 +205,25 @@ func TestProposalStatusStartsAndReopensTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := s.Items()
 	if items[0].Status != "in_progress" {
 		t.Fatalf("created status %q", items[0].Status)
 	}
 	done, _ := c.Preview(domain.Proposal{Action: "complete_item", ItemID: items[0].ID, ExpectedVersion: items[0].Version})
-	c.Confirm(done.Change.ID)
+	if _, err := c.Confirm(done.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ = s.Items()
 	re, err := c.Preview(domain.Proposal{Action: "update_item", ItemID: items[0].ID, ExpectedVersion: items[0].Version, Status: "open"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Confirm(re.Change.ID)
+	if _, err := c.Confirm(re.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ = s.Items()
 	if items[0].Status != "open" || items[0].CompletedAt != "" {
 		t.Fatalf("%+v", items[0])
@@ -296,7 +306,9 @@ func TestMoveTaskNamesTheRealReasonForARefusal(t *testing.T) {
 	c, s := setup(t)
 	cancelled := addTask(t, c, "Old job")
 	p, _ := c.Preview(domain.Proposal{Action: "cancel_item", ItemID: cancelled.ID, ExpectedVersion: cancelled.Version})
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := s.Items()
 	var invalid *domain.Invalid
 	if _, err := c.MoveTask(items[0].ID, items[0].Version, "done"); !errors.As(err, &invalid) || !strings.Contains(invalid.Message, "cancelled") || strings.Contains(invalid.Message, "calendar") {
@@ -424,7 +436,9 @@ func TestEditTaskRefusesBadInputStaleVersionAndCalendarItems(t *testing.T) {
 		t.Fatal("missing item", err)
 	}
 	p, _ := c.Preview(domain.Proposal{Action: "create_item", Title: "Dentist", DueAt: "2026-12-01T10:00:00+01:00"})
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := s.Items()
 	for _, i := range items {
 		if i.Title == "Dentist" {

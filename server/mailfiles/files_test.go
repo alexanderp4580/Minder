@@ -24,7 +24,7 @@ func TestOriginalBytesAndPaths(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // Test cleanup; operation errors are checked separately.
 	got, _ := io.ReadAll(f)
 	if !bytes.Equal(raw, got) {
 		t.Fatal(got)

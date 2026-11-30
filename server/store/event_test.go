@@ -13,7 +13,7 @@ func TestCalendarStayOverlap(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	e = s.Write(func(tx *store.Tx) error {
 		return tx.PutItem(domain.Item{ID: "hotel", Title: "Stay", Status: "open", StartDate: "2026-10-28", EndDate: "2026-11-03", Version: 1})
 	})

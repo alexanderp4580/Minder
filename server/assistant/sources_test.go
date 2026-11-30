@@ -293,9 +293,11 @@ func TestAStorageFailureWhileReadingEndsTheTurnInsteadOfGuessing(t *testing.T) {
 
 func TestInspectReviewShowsCandidatesWithTheirRevisions(t *testing.T) {
 	x := newAgent(t)
-	x.s.Transact(func(tx port.Transaction) error {
+	if err := x.s.Transact(func(tx port.Transaction) error {
 		return tx.PutCapture(domain.Capture{ID: "mail", Status: "needs-answer", Revision: 4, Candidates: []domain.CaptureCandidate{{ID: "a", Revision: 4, State: "needs-answer", Question: "How long?", Proposal: domain.Proposal{Title: "Dentist"}}}})
-	})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	x.f.seq = []Response{{Calls: []Call{call("i", "inspect_review", `{"source_id":"mail"}`), call("m", "inspect_review", `{"source_id":"chat-1"}`)}}, {Text: "It asks how long."}}
 	turn, _ := x.owner(t, "What are you waiting for?")
 	if _, err := x.a.Run(context.Background(), turn); err != nil {
@@ -314,11 +316,15 @@ func TestInspectReviewShowsCandidatesWithTheirRevisions(t *testing.T) {
 
 func TestOpenReviewsStayReachableAfterTheirCardLeavesRecentHistory(t *testing.T) {
 	x := newAgent(t)
-	x.s.Transact(func(tx port.Transaction) error {
+	if err := x.s.Transact(func(tx port.Transaction) error {
 		return tx.PutCapture(domain.Capture{ID: "mail", Kind: "", Subject: "Checkups", Status: "needs-answer", Revision: 2, Candidates: []domain.CaptureCandidate{{ID: "a", Revision: 2, State: "needs-answer", Proposal: domain.Proposal{Title: "Dentist"}}}})
-	})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	for n := 0; n < 40; n++ {
-		x.s.AddEntry(domain.Entry{Kind: "minder", Text: "filler"})
+		if _, err := x.s.AddEntry(domain.Entry{Kind: "minder", Text: "filler"}); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}
 	x.f.r = Response{Text: "ok"}
 	turn, _ := x.owner(t, "Hello")
@@ -335,7 +341,9 @@ func TestALongEarlierPasteBecomesAReferenceAndTheCurrentOneReachesTheModelIntact
 	x := newAgent(t)
 	long := strings.Repeat("é", 150000) // 300,000 bytes of multibyte text
 	earlier, _ := x.s.AddEntry(domain.Entry{Kind: "user", Text: long})
-	x.s.AddEntry(domain.Entry{Kind: "minder", Text: "Noted."})
+	if _, err := x.s.AddEntry(domain.Entry{Kind: "minder", Text: "Noted."}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	x.f.r = Response{Text: "ok"}
 	turn, _ := x.owner(t, long+" please")
 	if _, err := x.a.Run(context.Background(), turn); err != nil {
@@ -426,10 +434,12 @@ func TestANewCandidateNeedsASourceReadInThisTurn(t *testing.T) {
 
 func TestAStaleRevisionAndUnknownOrFinishedCandidatesAreReturnedToTheModel(t *testing.T) {
 	x := newAgent(t)
-	x.s.Transact(func(tx port.Transaction) error {
+	if err := x.s.Transact(func(tx port.Transaction) error {
 		return tx.PutCapture(domain.Capture{ID: "mail", Status: "needs-answer", Revision: 3, Candidates: []domain.CaptureCandidate{
 			{ID: "a", Revision: 3, State: "needs-answer"}, {ID: "done", Revision: 1, State: "confirmed"}}})
-	})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	update := func(id string, revision int) string {
 		return `[{"id":"` + id + `","revision":` + itoa(revision) + `,"proposal":{"action":"create_item","title":"Dentist"}}]`
 	}
@@ -453,21 +463,27 @@ func TestAStaleRevisionAndUnknownOrFinishedCandidatesAreReturnedToTheModel(t *te
 		if got := x.f.history[1][len(x.f.history[1])-1].Content; !strings.Contains(got, c.want) {
 			t.Fatalf("%s: %q", name, got)
 		}
-		x.s.Transact(func(tx port.Transaction) error {
+		if err := x.s.Transact(func(tx port.Transaction) error {
 			p, _ := tx.AgentTurn(turn.ID)
 			p.State = domain.TurnDone
 			return tx.PutAgentTurn(p)
-		})
+		}); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}
 }
 
 func TestATargetedUpdateNeedsNoNewEvidenceAndOnlyCarriesItsCandidate(t *testing.T) {
 	x := newAgent(t)
-	x.s.Transact(func(tx port.Transaction) error {
-		tx.PutSource(domain.SourceRef{ID: "mail", Kind: domain.SourceEmail, CaptureID: "mail"})
+	if err := x.s.Transact(func(tx port.Transaction) error {
+		if err := tx.PutSource(domain.SourceRef{ID: "mail", Kind: domain.SourceEmail, CaptureID: "mail"}); err != nil {
+			return err
+		}
 		return tx.PutCapture(domain.Capture{ID: "mail", Status: "needs-answer", Revision: 3, Candidates: []domain.CaptureCandidate{
 			{ID: "a", Revision: 3, State: "needs-answer", Evidence: []domain.CaptureEvidence{{Part: "text", Excerpt: "x"}}}, {ID: "b", Revision: 3, State: "queued"}}})
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	x.f.r = Response{Calls: []Call{reviewCall("mail", 3, `[{"id":"a","revision":3,"proposal":{"action":"create_item","title":"Dentist","duration_minutes":60}}]`)}, CostUSD: 0.001}
 	turn, _ := x.owner(t, "1 hour")
 	out, err := x.a.Run(context.Background(), turn)

@@ -36,7 +36,11 @@ func logsOf(t *testing.T, fn func()) map[string]map[string]any {
 
 func TestLookupLogsKindCountsAndCreditsNotQueryText(t *testing.T) {
 	client, _ := serperAt(t, 200, mapsBody)
-	lines := logsOf(t, func() { client.Lookup(context.Background(), assistant.LookupMaps, "SnowWorld Landgraaf") })
+	lines := logsOf(t, func() {
+		if _, err := client.Lookup(context.Background(), assistant.LookupMaps, "SnowWorld Landgraaf"); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
+	})
 	line := lines["serper lookup"]
 	if line == nil || line["kind"] != "maps" || line["query_len"] != float64(19) || line["results"] != float64(3) || line["status"] != float64(200) || line["credits"] != float64(3) {
 		t.Fatalf("log line %v", line)
@@ -48,7 +52,11 @@ func TestLookupLogsKindCountsAndCreditsNotQueryText(t *testing.T) {
 
 func TestFailedLookupLogsAWarningWithoutPrivateText(t *testing.T) {
 	client, _ := serperAt(t, 500, `{"message":"serper-secret"}`)
-	lines := logsOf(t, func() { client.Lookup(context.Background(), assistant.LookupSearch, "SnowWorld Landgraaf") })
+	lines := logsOf(t, func() {
+		if _, err := client.Lookup(context.Background(), assistant.LookupSearch, "SnowWorld Landgraaf"); err == nil {
+			t.Error("expected lookup failure")
+		}
+	})
 	line := lines["serper lookup failed"]
 	if line == nil || line["level"] != "WARN" || line["kind"] != "search" || line["status"] != float64(500) {
 		t.Fatalf("log line %v", line)

@@ -1,6 +1,8 @@
 package store
 
 import (
+	"errors"
+
 	"github.com/alexanderp4580/Minder/server/domain"
 )
 
@@ -23,7 +25,7 @@ func (t *Tx) profileOf(id string) (*domain.Profile, error) {
 		return nil, nil
 	}
 	p, e := t.Profile(id)
-	if e == domain.ErrNotFound {
+	if errors.Is(e, domain.ErrNotFound) {
 		return nil, nil
 	}
 	if e != nil {
@@ -74,7 +76,7 @@ func listNames(q queryer) ([]string, error) {
 	if e != nil {
 		return nil, e
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }() // Rows.Err is checked before success.
 	var out []string
 	for rows.Next() {
 		var n string

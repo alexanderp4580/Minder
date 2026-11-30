@@ -66,13 +66,17 @@ func (t *Tx) collectOccurrenceEntries(id string, entries map[string]bool) error 
 	if e != nil {
 		return e
 	}
+	defer func() { _ = rows.Close() }() // Ensure closure on a scan failure.
 	for rows.Next() {
 		var entry, result string
 		if e = rows.Scan(&entry, &result); e != nil {
-			rows.Close()
 			return e
 		}
 		noteEntries(entries, entry, result)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close() // Preserve the iteration error.
+		return err
 	}
 	return rows.Close()
 }

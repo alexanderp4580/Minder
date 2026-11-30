@@ -35,7 +35,9 @@ func newFixture(t *testing.T) fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() {
+		_ = db.Close() // Test cleanup; operation errors are checked separately.
+	})
 	if err = db.RegisterDevice("phone", "token"); err != nil {
 		t.Fatal(err)
 	}

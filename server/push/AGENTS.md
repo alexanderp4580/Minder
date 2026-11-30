@@ -9,7 +9,7 @@ Service account parsing, OAuth tokens, FCM payloads and invalid-token classifica
 # Local Contracts
 
 Keep service account data on the server. Validate the Google token endpoint before signing credentials.
-Send high-priority data messages. Treat UNREGISTERED as an invalid device token; retry transient failures.
+Send high-priority data messages. Treat UNREGISTERED as an invalid device token; retry transient failures. Malformed success or failure JSON returns a retryable error and never invalidates the token.
 
 # Work Guidance
 

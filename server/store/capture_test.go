@@ -16,7 +16,7 @@ func TestCaptureTransactionRollback(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	sentinel := errors.New("rollback")
 	e = s.Transact(func(tx port.Transaction) error {
 		if e := tx.PutCapture(domain.Capture{ID: "source", Status: "received", Revision: 1}); e != nil {
@@ -37,7 +37,7 @@ func TestCaptureReceiptAndLinks(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	e = s.Transact(func(tx port.Transaction) error {
 		if e := tx.PutCapture(domain.Capture{ID: "source", Status: "received", Revision: 1}); e != nil {
 			return e
@@ -74,7 +74,7 @@ func TestClaimLeaseRecovery(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }() // Test cleanup; operation errors are checked separately.
 	now := time.Now()
 	if e = db.Transact(func(tx port.Transaction) error {
 		return tx.PutCapture(domain.Capture{ID: "lease", Status: "received", Revision: 1})
@@ -99,7 +99,7 @@ func TestReviewedCaptureDoesNotSendStaleNotification(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }() // Test cleanup; operation errors are checked separately.
 	if e = reminder.New(db).RegisterDevice("device", "fixture-token"); e != nil {
 		t.Fatal(e)
 	}
@@ -123,8 +123,8 @@ func TestOpenReviewsListsOnlyLiveReviewsWaitingForTheOwner(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
-	s.Transact(func(tx port.Transaction) error {
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
+	if err := s.Transact(func(tx port.Transaction) error {
 		for id, c := range map[string]domain.Capture{
 			"asking":  {Status: "needs-answer"},
 			"ready":   {Status: "ready-for-review"},
@@ -139,7 +139,9 @@ func TestOpenReviewsListsOnlyLiveReviewsWaitingForTheOwner(t *testing.T) {
 			}
 		}
 		return nil
-	})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	open, e := s.OpenReviews()
 	got := map[string]bool{}
 	for _, c := range open {
@@ -152,7 +154,7 @@ func TestOpenReviewsListsOnlyLiveReviewsWaitingForTheOwner(t *testing.T) {
 
 func TestAnEntryReadsBackByID(t *testing.T) {
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	added, _ := s.AddEntry(domain.Entry{Kind: "user", Text: "Hello"})
 	got, e := s.Entry(added.ID)
 	if e != nil || got.Text != "Hello" || got.Cursor != added.Cursor {

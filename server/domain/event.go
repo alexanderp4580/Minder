@@ -16,16 +16,8 @@ func validateEvent(i *Item) error {
 			}
 		}
 	}
-	for _, f := range []struct{ name, date, instant string }{{"start_date", i.StartDate, i.StartAt}, {"end_date", i.EndDate, i.EndAt}, {"due_date", i.DueDate, i.DueAt}} {
-		if f.date == "" {
-			continue
-		}
-		if _, e := time.Parse(time.DateOnly, f.date); e != nil || f.instant != "" {
-			return &Invalid{f.name, "Use a valid date or a timestamp, not both."}
-		}
-	}
-	if i.EndDate != "" && (i.StartDate == "" || (i.EndDate < i.StartDate || (i.EndDate == i.StartDate && i.DateEnd != DateEndInclusive))) {
-		return &Invalid{"end_date", "Set an end date after the start date."}
+	if err := validateEventDates(i); err != nil {
+		return err
 	}
 	if i.EndAt != "" {
 		end, e := time.Parse(time.RFC3339, i.EndAt)
@@ -81,4 +73,20 @@ func Overlaps(i Item, from, to time.Time, zone *time.Location) bool {
 		return e == nil && start.Before(to) && end.After(from)
 	}
 	return !start.Before(from) && start.Before(to)
+}
+
+func validateEventDates(i *Item) error {
+	for _, f := range []struct{ name, date, instant string }{{"start_date", i.StartDate, i.StartAt}, {"end_date", i.EndDate, i.EndAt}, {"due_date", i.DueDate, i.DueAt}} {
+		if f.date == "" {
+			continue
+		}
+		if _, e := time.Parse(time.DateOnly, f.date); e != nil || f.instant != "" {
+			return &Invalid{f.name, "Use a valid date or a timestamp, not both."}
+		}
+	}
+	if i.EndDate != "" && (i.StartDate == "" || (i.EndDate < i.StartDate || (i.EndDate == i.StartDate && i.DateEnd != DateEndInclusive))) {
+		return &Invalid{"end_date", "Set an end date after the start date."}
+	}
+
+	return nil
 }

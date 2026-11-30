@@ -158,10 +158,14 @@ func (allowOwner) Authenticate(*http.Request) error { return nil }
 
 func TestAQuickReplyBecomesAnOwnerMessageForTheAgent(t *testing.T) {
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	t.Cleanup(func() { s.Close() })
-	s.Transact(func(tx port.Transaction) error {
-		return tx.PutCapture(domain.Capture{ID: "mail", Revision: 2, Status: "needs-answer", Candidates: []domain.CaptureCandidate{{ID: "a", Revision: 2, State: "needs-answer"}}})
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
 	})
+	if err := s.Transact(func(tx port.Transaction) error {
+		return tx.PutCapture(domain.Capture{ID: "mail", Revision: 2, Status: "needs-answer", Candidates: []domain.CaptureCandidate{{ID: "a", Revision: 2, State: "needs-answer"}}})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	h := testServer(t, s, nil, replier{s}, nil, "")
 	h.Captures = &dismissReviewer{}
 	answer := func(body string) *httptest.ResponseRecorder {
@@ -171,7 +175,9 @@ func TestAQuickReplyBecomesAnOwnerMessageForTheAgent(t *testing.T) {
 	}
 	w := answer(`{"revision":2,"candidate_id":"a","text":"1 hour"}`)
 	var entry domain.Entry
-	json.Unmarshal(w.Body.Bytes(), &entry)
+	if err := json.Unmarshal(w.Body.Bytes(), &entry); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if w.Code != 200 || entry.Kind != "user" || entry.Text != "1 hour" {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}

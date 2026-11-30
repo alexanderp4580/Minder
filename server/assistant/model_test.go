@@ -15,7 +15,9 @@ func TestToolCallsAndResultsKeepTheirIdentityOnTheWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	var wire []map[string]any
-	json.Unmarshal(raw, &wire)
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	call := wire[0]["tool_calls"].([]any)[0].(map[string]any)
 	function := call["function"].(map[string]any)
 	if call["id"] != "c1" || call["type"] != "function" || function["name"] != "read_source" || function["arguments"] != `{"source_id":"s"}` {

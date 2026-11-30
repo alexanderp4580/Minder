@@ -14,7 +14,7 @@ func TestIngestDurableDuplicate(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }() // Test cleanup; operation errors are checked separately.
 	files, e := mailfiles.New(t.TempDir())
 	if e != nil {
 		t.Fatal(e)
@@ -43,5 +43,6 @@ func TestIngestDurableDuplicate(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	f.Close()
+	_ = f.Close() // Test cleanup; operation errors are checked separately.
+
 }

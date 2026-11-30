@@ -18,7 +18,9 @@ func openStore(t *testing.T) *store.Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	return s
 }
 
@@ -87,8 +89,12 @@ func TestAFailedTransactionLeavesNeitherEntryNorTurn(t *testing.T) {
 func TestClaimTakesTurnsInArrivalOrderOneAtATime(t *testing.T) {
 	s := openStore(t)
 	now := time.Now()
-	s.EnqueueAgentTurn(ownerTurn("first"), &domain.Entry{Kind: "user", Text: "a"})
-	s.EnqueueAgentTurn(domain.ArrivalTurn("mail", 1), nil)
+	if _, _, err := s.EnqueueAgentTurn(ownerTurn("first"), &domain.Entry{Kind: "user", Text: "a"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
+	if _, _, err := s.EnqueueAgentTurn(domain.ArrivalTurn("mail", 1), nil); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	got, err := s.ClaimAgentTurn(now)
 	if err != nil || got.ID != "first" || got.State != domain.TurnActive || got.LeaseUntil <= now.Unix() {
 		t.Fatalf("%+v %v", got, err)
@@ -108,8 +114,12 @@ func TestClaimTakesTurnsInArrivalOrderOneAtATime(t *testing.T) {
 
 func TestSimultaneousClaimsGiveTheTurnToOneWorker(t *testing.T) {
 	s := openStore(t)
-	s.EnqueueAgentTurn(ownerTurn("a"), &domain.Entry{Kind: "user", Text: "a"})
-	s.EnqueueAgentTurn(ownerTurn("b"), &domain.Entry{Kind: "user", Text: "b"})
+	if _, _, err := s.EnqueueAgentTurn(ownerTurn("a"), &domain.Entry{Kind: "user", Text: "a"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
+	if _, _, err := s.EnqueueAgentTurn(ownerTurn("b"), &domain.Entry{Kind: "user", Text: "b"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	var wg sync.WaitGroup
 	claimed := make(chan string, 8)
 	for range 8 {
@@ -130,7 +140,9 @@ func TestSimultaneousClaimsGiveTheTurnToOneWorker(t *testing.T) {
 
 func TestAnExpiredLeaseLetsTheTurnRunAgain(t *testing.T) {
 	s := openStore(t)
-	s.EnqueueAgentTurn(ownerTurn("a"), &domain.Entry{Kind: "user", Text: "a"})
+	if _, _, err := s.EnqueueAgentTurn(ownerTurn("a"), &domain.Entry{Kind: "user", Text: "a"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	now := time.Now()
 	first, _ := s.ClaimAgentTurn(now)
 	again, err := s.ClaimAgentTurn(time.Unix(first.LeaseUntil+1, 0))
@@ -141,11 +153,15 @@ func TestAnExpiredLeaseLetsTheTurnRunAgain(t *testing.T) {
 
 func TestPendingOwnerWorkIgnoresSourceArrivals(t *testing.T) {
 	s := openStore(t)
-	s.EnqueueAgentTurn(domain.ArrivalTurn("mail", 1), nil)
+	if _, _, err := s.EnqueueAgentTurn(domain.ArrivalTurn("mail", 1), nil); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if busy, err := s.OwnerTurnPending(); err != nil || busy {
 		t.Fatalf("%v %v", busy, err)
 	}
-	s.EnqueueAgentTurn(ownerTurn("a"), &domain.Entry{Kind: "user", Text: "a"})
+	if _, _, err := s.EnqueueAgentTurn(ownerTurn("a"), &domain.Entry{Kind: "user", Text: "a"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if busy, err := s.OwnerTurnPending(); err != nil || !busy {
 		t.Fatalf("%v %v", busy, err)
 	}
@@ -153,7 +169,9 @@ func TestPendingOwnerWorkIgnoresSourceArrivals(t *testing.T) {
 
 func TestAReleasedTurnIsClaimedAgainAtOnce(t *testing.T) {
 	s := openStore(t)
-	s.EnqueueAgentTurn(ownerTurn("a"), &domain.Entry{Kind: "user", Text: "a"})
+	if _, _, err := s.EnqueueAgentTurn(ownerTurn("a"), &domain.Entry{Kind: "user", Text: "a"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	now := time.Now()
 	claimed, _ := s.ClaimAgentTurn(now)
 	if err := s.ReleaseAgentTurn(claimed.ID); err != nil {

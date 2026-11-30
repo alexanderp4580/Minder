@@ -75,7 +75,7 @@ func (m *Client) Complete(ctx context.Context, messages []assistant.Message) (re
 		slog.Error("model request failed", "stage", "connect", "error", e, "duration_ms", time.Since(started).Milliseconds(), "trace_id", domain.TraceID(ctx))
 		return assistant.Response{}, &domain.ModelError{Message: "The model could not connect. Try again."}
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }() // Read-only cleanup; the read error is handled below.
 	raw, readErr := io.ReadAll(io.LimitReader(res.Body, 2<<20))
 	m.Trace.record(ctx, callID, "response", map[string]any{"status": res.StatusCode, "body": string(raw), "limit_reached": len(raw) == 2<<20, "read_failed": readErr != nil})
 	if readErr != nil {

@@ -28,7 +28,9 @@ func serve(parent context.Context, server *http.Server, listener net.Listener, w
 	case err = <-serverDone:
 		slog.Error("http server stopped unexpectedly", "error", err)
 		cancel()
-		server.Close()
+		if closeErr := server.Close(); closeErr != nil {
+			slog.Warn("http close failed", "error", closeErr)
+		}
 	case <-ctx.Done():
 		slog.Info("shutdown requested", "grace_s", 10)
 		started := time.Now()
@@ -37,9 +39,14 @@ func serve(parent context.Context, server *http.Server, listener net.Listener, w
 		stop()
 		if err != nil {
 			slog.Warn("graceful shutdown failed; closing connections", "error", err, "waited_ms", time.Since(started).Milliseconds())
-			server.Close()
+			if closeErr := server.Close(); closeErr != nil {
+				slog.Warn("http close failed", "error", closeErr)
+			}
 		}
-		<-serverDone
+		serveErr := <-serverDone
+		if !errors.Is(serveErr, http.ErrServerClosed) {
+			err = errors.Join(err, serveErr)
+		}
 		slog.Info("http server stopped", "waited_ms", time.Since(started).Milliseconds())
 	}
 	cancel()

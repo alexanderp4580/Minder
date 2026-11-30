@@ -84,20 +84,24 @@ func TestRetryPreparesAgainAndQueuesTheNewRevision(t *testing.T) {
 	f := newFixture(t)
 	id := f.ingest(t, "r1", plainMail)
 	f.prepare(t)
-	f.db.Transact(func(tx port.Transaction) error {
+	if err := f.db.Transact(func(tx port.Transaction) error {
 		c, _ := tx.Capture(id)
 		c.Status, c.Error = "failed", "x"
 		return tx.PutCapture(c)
-	})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if _, err := f.svc.Retry(id); err != nil {
 		t.Fatal(err)
 	}
 	f.prepare(t)
-	f.db.Transact(func(tx port.Transaction) error {
+	if err := f.db.Transact(func(tx port.Transaction) error {
 		first, _ := tx.AgentTurn(domain.ArrivalTurn(id, 1).ID)
 		first.State = domain.TurnFailed
 		return tx.PutAgentTurn(first)
-	})
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	turn, err := f.db.ClaimAgentTurn(time.Now())
 	if err != nil || turn.ID != domain.ArrivalTurn(id, 2).ID {
 		t.Fatalf("%+v %v", turn, err)
@@ -156,7 +160,9 @@ func TestShutdownReleasesTheSourceWithoutConsumingRetry(t *testing.T) {
 	go func() { done <- f.svc.ProcessNext(ctx, time.Now()) }()
 	<-parser.entered
 	cancel()
-	<-done
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancellation: %v", err)
+	}
 	c, err := f.svc.Get(id)
 	if err != nil || c.Status != "received" || c.Attempts != 0 || c.LeaseUntil != 0 || c.NextAt != 0 || c.Prepared {
 		t.Fatalf("shutdown consumed retry: %+v %v", c, err)
@@ -179,7 +185,7 @@ func TestDeleteDuringAttachmentWriteDoesNotResurrectFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }() // Test cleanup; operation errors are checked separately.
 	files, _ := mailfiles.New(t.TempDir())
 	blocked := &blockedFiles{Files: files, entered: make(chan struct{}), release: make(chan struct{})}
 	svc := capture.New(db, blocked)
@@ -215,7 +221,8 @@ func TestDeleteDuringAttachmentWriteDoesNotResurrectFiles(t *testing.T) {
 	<-confirmed
 	svc.Run(canceled)
 	if f, err := files.Open(id, "1"); err == nil {
-		f.Close()
+		_ = f.Close() // Test cleanup; operation errors are checked separately.
+
 		t.Fatal("attachment was recreated after deletion")
 	}
 }

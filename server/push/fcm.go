@@ -79,7 +79,7 @@ func (f *FCM) Send(ctx context.Context, token string, data map[string]string) (b
 		slog.Error("push failed", "stage", "connect", "error", e, "token_fp", fingerprint, "reminder_id", data["reminder_id"], "duration_ms", time.Since(started).Milliseconds())
 		return false, errors.New("Firebase delivery failed")
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }() // Read-only cleanup; the read error is handled below.
 	raw, e := io.ReadAll(io.LimitReader(res.Body, 65536))
 	if e != nil {
 		slog.Error("push failed", "stage", "read response", "error", e, "status", res.StatusCode, "token_fp", fingerprint)
@@ -89,7 +89,10 @@ func (f *FCM) Send(ctx context.Context, token string, data map[string]string) (b
 		var accepted struct {
 			Name string `json:"name"`
 		}
-		json.Unmarshal(raw, &accepted)
+		if err := json.Unmarshal(raw, &accepted); err != nil {
+			slog.Error("push failed", "stage", "decode response", "status", res.StatusCode, "token_fp", fingerprint, "reminder_id", data["reminder_id"])
+			return false, errors.New("Firebase response failed")
+		}
 		slog.Info("push sent", "status", res.StatusCode, "message_name", accepted.Name, "token_fp", fingerprint, "reminder_id", data["reminder_id"], "late", data["late"], "project_id", f.ProjectID, "duration_ms", time.Since(started).Milliseconds())
 		return false, nil
 	}
@@ -103,7 +106,10 @@ func (f *FCM) Send(ctx context.Context, token string, data map[string]string) (b
 			} `json:"details"`
 		} `json:"error"`
 	}
-	json.Unmarshal(raw, &failure)
+	if err := json.Unmarshal(raw, &failure); err != nil {
+		slog.Error("push failed", "stage", "decode response", "status", res.StatusCode, "token_fp", fingerprint, "reminder_id", data["reminder_id"])
+		return false, errors.New("Firebase response failed")
+	}
 	invalid := false
 	fcmCode := ""
 	for _, d := range failure.Error.Details {

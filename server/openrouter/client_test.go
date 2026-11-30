@@ -17,9 +17,13 @@ func provider(t *testing.T, reply string, seen *map[string]any) *Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if seen != nil {
-			json.NewDecoder(r.Body).Decode(seen)
+			if err := json.NewDecoder(r.Body).Decode(seen); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 		}
-		w.Write([]byte(reply))
+		if _, err := w.Write([]byte(reply)); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	t.Cleanup(srv.Close)
 	return &Client{Key: "k", URL: srv.URL}
@@ -109,8 +113,12 @@ func toolNames(t *testing.T, c *Client, messages []assistant.Message) []string {
 	var seen map[string]any
 	reply := `{"choices":[{"finish_reason":"stop","message":{"content":"Hi"}}],"usage":{"cost":0.001}}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewDecoder(r.Body).Decode(&seen)
-		w.Write([]byte(reply))
+		if err := json.NewDecoder(r.Body).Decode(&seen); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
+		if _, err := w.Write([]byte(reply)); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	t.Cleanup(srv.Close)
 	c.URL = srv.URL

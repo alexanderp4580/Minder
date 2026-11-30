@@ -71,25 +71,7 @@ func (w *traversal) part(ctx context.Context, header mail.Header, body io.Reader
 		reader = quotedprintable.NewReader(reader)
 	}
 	if strings.HasPrefix(media, "multipart/") {
-		if params["boundary"] == "" {
-			return errors.New("Email MIME boundary is missing")
-		}
-		mr := multipart.NewReader(reader, params["boundary"])
-		for n := 1; ; n++ {
-			part, e := mr.NextRawPart()
-			if errors.Is(e, io.EOF) {
-				break
-			}
-			if e != nil {
-				return errors.New("Email MIME parts are unreadable")
-			}
-			e = w.part(ctx, mail.Header(part.Header), part, id+"."+strconv.Itoa(n), depth+1)
-			part.Close()
-			if e != nil {
-				return e
-			}
-		}
-		return nil
+		return w.multipart(ctx, reader, params["boundary"], id, depth)
 	}
 	if strings.HasPrefix(media, "text/") && params["charset"] != "" {
 		decoded, err := charset.NewReaderLabel(params["charset"], reader)
@@ -105,27 +87,57 @@ func (w *traversal) part(ctx context.Context, header mail.Header, body io.Reader
 	if len(data) > 10<<20 {
 		return errors.New("An email part exceeds 10 MiB")
 	}
-	disposition, dp, _ := mime.ParseMediaType(header.Get("Content-Disposition"))
-	name := dp["filename"]
-	if name == "" {
-		name = params["name"]
+	part, err := w.newPart(header, params, media, id, data)
+	if err != nil {
+		return err
 	}
-	attachment := disposition == "attachment" || name != "" || (!strings.HasPrefix(media, "text/") && media != "message/rfc822") || media == "text/calendar"
-	if attachment {
-		w.attachments++
-		if w.attachments > 25 {
-			return errors.New("Email has more than 25 attachments")
-		}
-		if name == "" {
-			name = "attachment-" + id
-		}
-		if decoded, e := new(mime.WordDecoder).DecodeHeader(name); e == nil {
-			name = decoded
-		}
-	}
-	part := domain.CapturePart{ID: strings.ReplaceAll(id, ".", "_"), Name: name, MediaType: media, Data: data, Attachment: attachment}
+	name, attachment := part.Name, part.Attachment
 	coverage := domain.CaptureCoverage{Part: part.ID, Name: name, Status: domain.CoverageParsed}
-	switch media {
+	if err := w.decodePart(ctx, &part, &coverage, id, depth); err != nil {
+		return err
+	}
+	if len(part.Text) > 200000 {
+		part.Text = ""
+		coverage.Status = domain.CoverageDeferred
+		coverage.Detail = "This text exceeds the automatic extraction limit."
+	}
+	if attachment {
+		digest := sha256.Sum256(data)
+		w.document.Attachments = append(w.document.Attachments, domain.CaptureAttachment{ID: part.ID, Name: name, MediaType: media, Size: int64(len(data)), SHA256: hex.EncodeToString(digest[:])})
+	}
+	if coverage.Status != domain.CoverageParsed {
+		w.document.Questions = append(w.document.Questions, fmt.Sprintf("%s Provide readable content or acknowledge this extraction warning.", coverage.Detail))
+	}
+	w.document.Parts = append(w.document.Parts, part)
+	w.document.Coverage = append(w.document.Coverage, coverage)
+	return nil
+}
+
+func (w *traversal) multipart(ctx context.Context, reader io.Reader, boundary, id string, depth int) error {
+	if boundary == "" {
+		return errors.New("Email MIME boundary is missing")
+	}
+	mr := multipart.NewReader(reader, boundary)
+	for n := 1; ; n++ {
+		part, e := mr.NextRawPart()
+		if errors.Is(e, io.EOF) {
+			break
+		}
+		if e != nil {
+			return errors.New("Email MIME parts are unreadable")
+		}
+		e = w.part(ctx, mail.Header(part.Header), part, id+"."+strconv.Itoa(n), depth+1)
+		_ = part.Close() // The part is drained; recursive parse errors take priority.
+		if e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+func (w *traversal) decodePart(ctx context.Context, part *domain.CapturePart, coverage *domain.CaptureCoverage, id string, depth int) error {
+	data := part.Data
+	switch part.MediaType {
 	case "text/plain":
 		part.Text = string(data)
 	case "text/html":
@@ -145,7 +157,7 @@ func (w *traversal) part(ctx context.Context, header mail.Header, body io.Reader
 			coverage.Detail = "The automatic page/image limit is reached."
 		}
 	case "application/pdf":
-		pages, status := pdfParts(ctx, part, &w.pages)
+		pages, status := pdfParts(ctx, *part, &w.pages)
 		w.document.Parts = append(w.document.Parts, pages...)
 		if status != "" {
 			coverage.Status = domain.CoverageUnreadable
@@ -168,19 +180,29 @@ func (w *traversal) part(ctx context.Context, header mail.Header, body io.Reader
 		coverage.Status = domain.CoverageUnsupported
 		coverage.Detail = "This file is retained but cannot be parsed."
 	}
-	if len(part.Text) > 200000 {
-		part.Text = ""
-		coverage.Status = domain.CoverageDeferred
-		coverage.Detail = "This text exceeds the automatic extraction limit."
-	}
-	if attachment {
-		digest := sha256.Sum256(data)
-		w.document.Attachments = append(w.document.Attachments, domain.CaptureAttachment{ID: part.ID, Name: name, MediaType: media, Size: int64(len(data)), SHA256: hex.EncodeToString(digest[:])})
-	}
-	if coverage.Status != domain.CoverageParsed {
-		w.document.Questions = append(w.document.Questions, fmt.Sprintf("%s Provide readable content or acknowledge this extraction warning.", coverage.Detail))
-	}
-	w.document.Parts = append(w.document.Parts, part)
-	w.document.Coverage = append(w.document.Coverage, coverage)
+
 	return nil
+}
+
+func (w *traversal) newPart(header mail.Header, params map[string]string, media, id string, data []byte) (domain.CapturePart, error) {
+	disposition, dp, _ := mime.ParseMediaType(header.Get("Content-Disposition"))
+	name := dp["filename"]
+	if name == "" {
+		name = params["name"]
+	}
+	attachment := disposition == "attachment" || name != "" || (!strings.HasPrefix(media, "text/") && media != "message/rfc822") || media == "text/calendar"
+	if attachment {
+		w.attachments++
+		if w.attachments > 25 {
+			return domain.CapturePart{}, errors.New("Email has more than 25 attachments")
+		}
+		if name == "" {
+			name = "attachment-" + id
+		}
+		if decoded, e := new(mime.WordDecoder).DecodeHeader(name); e == nil {
+			name = decoded
+		}
+	}
+	part := domain.CapturePart{ID: strings.ReplaceAll(id, ".", "_"), Name: name, MediaType: media, Data: data, Attachment: attachment}
+	return part, nil
 }

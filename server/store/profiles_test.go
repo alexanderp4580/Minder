@@ -37,12 +37,13 @@ func TestBuiltInProfilesSeedOnceAndKeepEdits(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	s.Close()
+	_ = s.Close() // Test cleanup; operation errors are checked separately.
+
 	s, e = store.Open(path)
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	ps, _ = s.Profiles()
 	if len(ps) != 5 {
 		t.Fatalf("reopen changed profile count: %d", len(ps))
@@ -76,7 +77,9 @@ func TestProfileDerivesReminderAndEditsReschedule(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	reminder.New(s).ScheduleDue(due.Add(-31 * time.Minute))
+	if err := reminder.New(s).ScheduleDue(due.Add(-31 * time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if entries(s) != 0 {
 		t.Fatal("reminder before the profile time")
 	}
@@ -88,11 +91,15 @@ func TestProfileDerivesReminderAndEditsReschedule(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	reminder.New(s).ScheduleDue(due.Add(-20 * time.Minute))
+	if err := reminder.New(s).ScheduleDue(due.Add(-20 * time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if entries(s) != 0 {
 		t.Fatal("old profile time still fired")
 	}
-	reminder.New(s).ScheduleDue(due.Add(-9 * time.Minute))
+	if err := reminder.New(s).ScheduleDue(due.Add(-9 * time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if entries(s) != 1 {
 		t.Fatal("edited profile time did not fire")
 	}
@@ -103,7 +110,9 @@ func TestItemWithoutProfileOrReminderStaysSilent(t *testing.T) {
 	i := profileItem(now.Add(time.Hour))
 	i.ProfileID = ""
 	putReminder(t, s, i)
-	reminder.New(s).ScheduleDue(now.Add(24 * time.Hour))
+	if err := reminder.New(s).ScheduleDue(now.Add(24 * time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if entries(s) != 0 {
 		t.Fatal("old due date created a surprise reminder")
 	}

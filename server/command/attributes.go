@@ -43,35 +43,7 @@ func setAttributes(t port.Transaction, p domain.Proposal, i *domain.Item) error 
 	if i.EndAt != "" && (p.StartAt != "" || p.EndAt != "" || p.ClearEnd) && p.DurationMinutes == 0 {
 		i.DurationMinutes = 0
 	}
-	if p.ClearDetails {
-		i.Details = nil
-	}
-	if p.Details != nil {
-		i.Details = append([]domain.Detail{}, p.Details...)
-	}
-	assign(&i.Kind, p.Kind, false)
-	for _, f := range []struct {
-		dst   *string
-		value string
-		clear bool
-	}{
-		{&i.Phone, p.Phone, p.ClearPhone}, {&i.Email, p.Email, p.ClearEmail},
-		{&i.Website, p.Website, p.ClearWebsite}, {&i.BookingReference, p.BookingReference, p.ClearBookingReference},
-		{&i.EndAt, p.EndAt, p.ClearEnd}, {&i.StartDate, p.StartDate, p.ClearStartDate},
-		{&i.EndDate, p.EndDate, p.ClearEndDate}, {&i.DueDate, p.DueDate, p.ClearDueDate},
-		{&i.StartTimezone, p.StartTimezone, p.ClearStartTimezone}, {&i.EndTimezone, p.EndTimezone, p.ClearEndTimezone},
-		{&i.StartAt, p.StartAt, p.ClearStart}, {&i.Location, p.Location, p.ClearLocation},
-	} {
-		assign(f.dst, f.value, f.clear)
-	}
-	assign(&i.DurationMinutes, p.DurationMinutes, p.ClearDuration)
-	assign(&i.Priority, p.Priority, p.ClearPriority)
-	if p.ClearReminderOffsets {
-		i.ReminderOffsets = nil
-	}
-	if len(p.ReminderOffsets) > 0 {
-		i.ReminderOffsets = p.ReminderOffsets
-	}
+	setValueAttributes(p, i)
 	if e := setList(t, p, i); e != nil {
 		return e
 	}
@@ -129,7 +101,7 @@ func setProfile(t port.Transaction, p domain.Proposal, i *domain.Item) error {
 		return nil
 	}
 	if _, e := t.Profile(p.Profile); e != nil {
-		if e == domain.ErrNotFound {
+		if errors.Is(e, domain.ErrNotFound) {
 			return &domain.Invalid{Field: "profile", Message: "Choose an existing profile."}
 		}
 		return e
@@ -264,7 +236,7 @@ func previewProfile(t port.Transaction, p domain.Proposal) (domain.Entry, error)
 		}
 		if _, e := t.Profile(slug); e == nil {
 			return domain.Entry{}, &domain.Invalid{Field: "name", Message: "A profile with this name exists."}
-		} else if e != domain.ErrNotFound {
+		} else if !errors.Is(e, domain.ErrNotFound) {
 			return domain.Entry{}, e
 		}
 		after = domain.Profile{ID: slug, Name: p.ProfileName, Version: 1}
@@ -412,4 +384,36 @@ func offsetsText(offsets []int) string {
 		parts = append(parts, fmt.Sprintf("%d %s", n, unit))
 	}
 	return strings.Join(parts, ", ")
+}
+
+func setValueAttributes(p domain.Proposal, i *domain.Item) {
+	if p.ClearDetails {
+		i.Details = nil
+	}
+	if p.Details != nil {
+		i.Details = append([]domain.Detail{}, p.Details...)
+	}
+	assign(&i.Kind, p.Kind, false)
+	for _, f := range []struct {
+		dst   *string
+		value string
+		clear bool
+	}{
+		{&i.Phone, p.Phone, p.ClearPhone}, {&i.Email, p.Email, p.ClearEmail},
+		{&i.Website, p.Website, p.ClearWebsite}, {&i.BookingReference, p.BookingReference, p.ClearBookingReference},
+		{&i.EndAt, p.EndAt, p.ClearEnd}, {&i.StartDate, p.StartDate, p.ClearStartDate},
+		{&i.EndDate, p.EndDate, p.ClearEndDate}, {&i.DueDate, p.DueDate, p.ClearDueDate},
+		{&i.StartTimezone, p.StartTimezone, p.ClearStartTimezone}, {&i.EndTimezone, p.EndTimezone, p.ClearEndTimezone},
+		{&i.StartAt, p.StartAt, p.ClearStart}, {&i.Location, p.Location, p.ClearLocation},
+	} {
+		assign(f.dst, f.value, f.clear)
+	}
+	assign(&i.DurationMinutes, p.DurationMinutes, p.ClearDuration)
+	assign(&i.Priority, p.Priority, p.ClearPriority)
+	if p.ClearReminderOffsets {
+		i.ReminderOffsets = nil
+	}
+	if len(p.ReminderOffsets) > 0 {
+		i.ReminderOffsets = p.ReminderOffsets
+	}
 }

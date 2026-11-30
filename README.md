@@ -7,7 +7,7 @@ The assistant uses Claude Haiku 5.5 through OpenRouter. Its key stays on the ser
 
 ## Local work
 
-Podman runners pin Go 1.27.2 and Flutter 3.47.6. No host SDK is needed.
+Podman runners pin Go 1.27.4 and Flutter 3.47.6. No host SDK is needed.
 
 ```sh
 toolchain/check
@@ -17,6 +17,8 @@ toolchain/run flutter flutter build web --release --no-wasm-dry-run
 `toolchain/check` enforces Go package boundaries, Flutter layers and the Agent0ai DOX tree, then runs the local suites.
 
 `toolchain/flutter-quality-check` runs the selected Dart safety rules, DCL 4.4.5 and Riverpod lint 3.2.0. It fails on configured diagnostics, cyclomatic complexity over 20, unused declarations or unused files. Full metrics and stage results are in ignored `.local/quality/` reports. `toolchain/check` includes this command and the architecture checker, which also guards exports and conditional imports. Exceptions identify specific platform/data contracts in source; no existing-violations baseline is accepted. See [quality evidence](docs/evidence/flutter-quality.md) for fixes and gate controls.
+
+`toolchain/go-quality-check` runs golangci-lint 2.15.0, `go mod verify` and govulncheck 1.10.0 through Go 1.27.4. It gates production complexity over 20, correctness diagnostics in source and tests, and reachable vulnerable symbols. Initial runs install pinned tools in the named Go cache; vulnerability checks need the Go vulnerability database. Reports and exits stay under ignored `.local/quality/go/`. Tool errors and invalid or missing reports fail the command. `toolchain/check` includes it.
 
 Run the server with `ENV=development AUTH_MODE=dev`. Use `ENV=test AUTH_MODE=dev` for test fixtures. Production requires authentication.
 Set `DATABASE_PATH`, `WEB_DIR` and `LISTEN_ADDR` to the local database, web build and listener.

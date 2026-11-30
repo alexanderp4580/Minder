@@ -209,50 +209,10 @@ func Validate(i *Item) error {
 		return err
 	}
 	NormalizeBookingDetails(i)
-	i.Title = strings.TrimSpace(i.Title)
-	if n := utf8.RuneCountInString(i.Title); n < 1 || n > 200 {
-		return &Invalid{"title", "Use a title with 1 to 200 characters."}
+	if err := validateItemText(i); err != nil {
+		return err
 	}
-	if utf8.RuneCountInString(i.Notes) > 4000 {
-		return &Invalid{"notes", "Use notes with at most 4,000 characters."}
-	}
-	for _, field := range []struct {
-		name  string
-		value *string
-		limit int
-	}{
-		{"phone", &i.Phone, 200}, {"email", &i.Email, 200},
-		{"website", &i.Website, 2048}, {"booking_reference", &i.BookingReference, 200},
-	} {
-		*field.value = strings.TrimSpace(*field.value)
-		if utf8.RuneCountInString(*field.value) > field.limit {
-			return &Invalid{field.name, "The booking detail is too long."}
-		}
-	}
-	if i.Timezone == "" {
-		i.Timezone = "Europe/Amsterdam"
-	}
-	if _, e := time.LoadLocation(i.Timezone); e != nil {
-		return &Invalid{"timezone", "Choose a valid timezone."}
-	}
-	if i.DueAt != "" {
-		t, e := time.Parse(time.RFC3339, i.DueAt)
-		if e != nil {
-			return &Invalid{"due_at", "Use a date and time with a timezone."}
-		}
-		i.DueAt = t.UTC().Format(time.RFC3339)
-	}
-	if i.StartAt != "" {
-		t, e := time.Parse(time.RFC3339, i.StartAt)
-		if e != nil {
-			return &Invalid{"start_at", "Use a start date and time with a timezone."}
-		}
-		i.StartAt = t.UTC().Format(time.RFC3339)
-	}
-	if i.StartAt != "" && i.DueAt != "" && i.StartAt > i.DueAt {
-		return &Invalid{"start_at", "The start must not be after the deadline."}
-	}
-	if err := validateEvent(i); err != nil {
+	if err := validateItemTimes(i); err != nil {
 		return err
 	}
 	if i.DurationMinutes < 0 || (i.DurationMinutes > 10080 && i.EndAt == "") {
@@ -261,20 +221,8 @@ func Validate(i *Item) error {
 	if i.Priority < 0 || i.Priority > 5 {
 		return &Invalid{"priority", "Use a priority from 1 (highest) to 5."}
 	}
-	offsets, e := NormalizeOffsets(i.ReminderOffsets)
-	if e != nil {
-		return e
-	}
-	i.ReminderOffsets = offsets
-	if i.NagMinutes < 0 || i.NagMinutes > 1440 || (i.NagMinutes != 0 && i.RemindAt == "" && len(offsets) == 0) {
-		return &Invalid{"nag_minutes", "Set a reminder and a nag interval from 0 to 1,440 minutes."}
-	}
-	if i.RemindAt != "" {
-		t, e := time.Parse(time.RFC3339, i.RemindAt)
-		if e != nil {
-			return &Invalid{"remind_at", "Use a reminder date and time with a timezone."}
-		}
-		i.RemindAt = t.UTC().Format(time.RFC3339)
+	if err := validateItemReminders(i); err != nil {
+		return err
 	}
 	i.List = strings.TrimSpace(i.List)
 	if utf8.RuneCountInString(i.List) > 60 {
@@ -301,4 +249,80 @@ type Reminder struct {
 	ScheduledAt string        `json:"scheduled_at"`
 	State       ReminderState `json:"state"`
 	Late        bool          `json:"late"`
+}
+
+func validateItemText(i *Item) error {
+	i.Title = strings.TrimSpace(i.Title)
+	if n := utf8.RuneCountInString(i.Title); n < 1 || n > 200 {
+		return &Invalid{"title", "Use a title with 1 to 200 characters."}
+	}
+	if utf8.RuneCountInString(i.Notes) > 4000 {
+		return &Invalid{"notes", "Use notes with at most 4,000 characters."}
+	}
+	for _, field := range []struct {
+		name  string
+		value *string
+		limit int
+	}{
+		{"phone", &i.Phone, 200}, {"email", &i.Email, 200},
+		{"website", &i.Website, 2048}, {"booking_reference", &i.BookingReference, 200},
+	} {
+		*field.value = strings.TrimSpace(*field.value)
+		if utf8.RuneCountInString(*field.value) > field.limit {
+			return &Invalid{field.name, "The booking detail is too long."}
+		}
+	}
+
+	return nil
+}
+
+func validateItemTimes(i *Item) error {
+	if i.Timezone == "" {
+		i.Timezone = "Europe/Amsterdam"
+	}
+	if _, e := time.LoadLocation(i.Timezone); e != nil {
+		return &Invalid{"timezone", "Choose a valid timezone."}
+	}
+	if i.DueAt != "" {
+		t, e := time.Parse(time.RFC3339, i.DueAt)
+		if e != nil {
+			return &Invalid{"due_at", "Use a date and time with a timezone."}
+		}
+		i.DueAt = t.UTC().Format(time.RFC3339)
+	}
+	if i.StartAt != "" {
+		t, e := time.Parse(time.RFC3339, i.StartAt)
+		if e != nil {
+			return &Invalid{"start_at", "Use a start date and time with a timezone."}
+		}
+		i.StartAt = t.UTC().Format(time.RFC3339)
+	}
+	if i.StartAt != "" && i.DueAt != "" && i.StartAt > i.DueAt {
+		return &Invalid{"start_at", "The start must not be after the deadline."}
+	}
+	if err := validateEvent(i); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func validateItemReminders(i *Item) error {
+	offsets, e := NormalizeOffsets(i.ReminderOffsets)
+	if e != nil {
+		return e
+	}
+	i.ReminderOffsets = offsets
+	if i.NagMinutes < 0 || i.NagMinutes > 1440 || (i.NagMinutes != 0 && i.RemindAt == "" && len(offsets) == 0) {
+		return &Invalid{"nag_minutes", "Set a reminder and a nag interval from 0 to 1,440 minutes."}
+	}
+	if i.RemindAt != "" {
+		t, e := time.Parse(time.RFC3339, i.RemindAt)
+		if e != nil {
+			return &Invalid{"remind_at", "Use a reminder date and time with a timezone."}
+		}
+		i.RemindAt = t.UTC().Format(time.RFC3339)
+	}
+
+	return nil
 }

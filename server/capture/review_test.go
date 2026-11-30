@@ -58,7 +58,8 @@ func TestAReviewIsPreviewedBeforeSaveAndConfirmedOnceWithTheOriginalKept(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	reader.Close()
+	_ = reader.Close() // Test cleanup; operation errors are checked separately.
+
 }
 
 func TestTheSourceStaysReadableAfterConfirmationUntilTheOwnerDeletesIt(t *testing.T) {
@@ -144,7 +145,9 @@ func TestADeletedSourceCannotBeConfirmedFromAnOldPreview(t *testing.T) {
 	c, _ := f.svc.Get(id)
 	commands := command.New(f.db)
 	preview, _ := commands.Preview(domain.Proposal{Action: "delete_capture", CaptureID: id, ExpectedVersion: c.Revision})
-	commands.Confirm(preview.Change.ID)
+	if _, err := commands.Confirm(preview.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if _, err := commands.Confirm(c.Candidates[0].ChangeID); err == nil {
 		t.Fatal("a deleted source's preview was accepted")
 	}
@@ -230,7 +233,9 @@ func TestAnAnsweredQuestionEntryBecomesAClosedNote(t *testing.T) {
 	candidate := c.Candidates[0]
 	update := hotel("")
 	update.ID, update.Revision = candidate.ID, candidate.Revision
-	f.db.EnqueueAgentTurn(domain.AgentTurn{ID: "t", Kind: domain.TurnReviewReply}, &domain.Entry{Kind: "user", Text: "Room 4"})
+	if _, _, err := f.db.EnqueueAgentTurn(domain.AgentTurn{ID: "t", Kind: domain.TurnReviewReply}, &domain.Entry{Kind: "user", Text: "Room 4"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	turn, _ := f.db.ClaimAgentTurn(time.Now())
 	patch := &domain.ReviewPatch{SourceID: id, ExpectedRevision: c.Revision, Candidates: []domain.CaptureCandidate{update}}
 	if _, err := command.New(f.db).CommitAgentTurn(turn, domain.AgentOutcome{TurnID: turn.ID, Review: patch}); err != nil {

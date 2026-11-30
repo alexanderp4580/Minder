@@ -31,12 +31,16 @@ func TestWorkerRetriesAndStopsAfterAcknowledgement(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	now := time.Now().UTC().Truncate(time.Second)
-	s.Write(func(tx *store.Tx) error {
+	if err := s.Write(func(tx *store.Tx) error {
 		return tx.PutItem(domain.Item{ID: "x", Title: "Bins", Status: "open", Version: 1, RemindAt: now.Format(time.RFC3339), NagMinutes: 15})
-	})
-	s.RegisterDevice("p", "token")
+	}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
+	if err := s.RegisterDevice("p", "token"); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	f := &fakePush{fail: true}
 	w := Worker{Repository: s, Scheduler: New(s), Sender: f}
 	if e = w.Tick(context.Background(), now); e != nil {
@@ -45,18 +49,26 @@ func TestWorkerRetriesAndStopsAfterAcknowledgement(t *testing.T) {
 	if f.calls != 1 {
 		t.Fatal("not sent")
 	}
-	w.Tick(context.Background(), now.Add(30*time.Second))
+	if err := w.Tick(context.Background(), now.Add(30*time.Second)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if f.calls != 1 {
 		t.Fatal("early retry")
 	}
 	f.fail = false
-	w.Tick(context.Background(), now.Add(time.Minute))
+	if err := w.Tick(context.Background(), now.Add(time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if f.calls != 2 {
 		t.Fatal("retry lost")
 	}
 	h, _ := s.ActiveReminders()
-	New(s).Act(h[0].Reminder.ID, "ack", now)
-	w.Tick(context.Background(), now.Add(time.Hour))
+	if _, err := New(s).Act(h[0].Reminder.ID, "ack", now); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
+	if err := w.Tick(context.Background(), now.Add(time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if f.calls != 2 {
 		t.Fatal("acknowledged reminder sent")
 	}

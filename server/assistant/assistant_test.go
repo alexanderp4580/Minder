@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -52,12 +53,16 @@ func replyIn(t *testing.T, ctx context.Context, a *Service, s *store.Store, text
 	}
 	outcome, err := a.Run(ctx, turn)
 	if err != nil {
-		s.ReleaseAgentTurn(turn.ID)
+		if err := s.ReleaseAgentTurn(turn.ID); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 		return nil, err
 	}
 	entries, err := command.New(s).CommitAgentTurn(turn, outcome)
 	if err != nil {
-		s.ReleaseAgentTurn(turn.ID)
+		if err := s.ReleaseAgentTurn(turn.ID); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}
 	return entries, err
 }
@@ -67,7 +72,7 @@ func TestAssistantProposesWithoutApplying(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	f := &fakeModel{r: Response{Calls: []Call{{ID: "c", Name: "propose_create", Arguments: `{"title":"Call plumber","due_at":"2026-11-12T09:00:00Z"}`}}, CostUSD: 0.001}}
 	a := New(s, f, 5, 1)
 	entries, e := reply(t, a, s, "Call the plumber")
@@ -85,18 +90,20 @@ func TestAssistantProposesWithoutApplying(t *testing.T) {
 }
 func TestBudgetBlocksBeforeModel(t *testing.T) {
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	defer s.Close()
-	s.RecordUsage(5, map[string]any{})
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
+	if err := s.RecordUsage(5, map[string]any{}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	f := &fakeModel{}
 	a := New(s, f, 5, 1)
 	_, e := reply(t, a, s, "Hi")
-	if e != domain.ErrLimit || f.calls != 0 {
+	if !errors.Is(e, domain.ErrLimit) || f.calls != 0 {
 		t.Fatal("budget allowed request", e)
 	}
 }
 func TestClarificationChangesNothing(t *testing.T) {
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	f := &fakeModel{r: Response{Text: "Which item do you mean?", CostUSD: 0.001}}
 	a := New(s, f, 5, 1)
 	entries, e := reply(t, a, s, "Move it")
@@ -114,10 +121,12 @@ func TestListToolReturnsRealOpenItems(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	c := command.New(s)
 	p, _ := c.Preview(domain.Proposal{Action: "create_item", Title: "Dentist"})
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	f := &fakeModel{r: Response{Calls: []Call{{Name: "list_items", Arguments: `{}`}}, CostUSD: 0.001}}
 	entries, e := reply(t, New(s, f, 5, 1), s, "What is open?")
 	if e != nil || len(entries) != 1 || entries[0].Text != "Open items:\nDentist" {
@@ -130,7 +139,7 @@ func TestMissingKeyDoesNotSpendBudget(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	a := New(s, &unavailableModel{}, 5, 1)
 	if _, e = reply(t, a, s, "Hello"); e == nil {
 		t.Fatal("missing key accepted")
@@ -147,7 +156,7 @@ func TestModelReceivesConfirmedProposalBeforeNextQuestion(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	c := command.New(s)
 	f := &fakeModel{r: Response{Calls: []Call{{Name: "propose_create", Arguments: `{"title":"M0 live check"}`}}, CostUSD: 0.001}}
 	a := New(s, f, 5, 1)
@@ -185,7 +194,9 @@ func newAssistant(t *testing.T, r Response) (*Service, *store.Store, *fakeModel)
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	f := &fakeModel{r: r}
 	return New(s, f, 5, 1), s, f
 }
@@ -226,7 +237,7 @@ func TestListQuestionAnswersOnlyThatList(t *testing.T) {
 		{ID: "2", Title: "Taxes", Status: "open", Version: 1, Timezone: "Europe/Amsterdam", List: "Admin"},
 		{ID: "3", Title: "Eggs", Status: "done", Version: 1, Timezone: "Europe/Amsterdam", List: "Groceries"},
 	} {
-		i := i
+
 		if e := s.Write(func(tx *store.Tx) error { return tx.PutItem(i) }); e != nil {
 			t.Fatal(e)
 		}
@@ -299,7 +310,7 @@ func TestSeveralChangesInOneMessageGiveSeveralPreviews(t *testing.T) {
 
 func TestReplyEntriesCarryTheRequestCost(t *testing.T) {
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	f := &fakeModel{r: Response{Text: "Which item do you mean?", CostUSD: 0.002}}
 	a := New(s, f, 5, 0.9)
 	entries, e := reply(t, a, s, "Move it")

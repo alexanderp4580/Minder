@@ -133,7 +133,12 @@ func TestTraceCapturesRejectedResponses(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(tc.status); w.Write([]byte(tc.body)) }))
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				if _, err := w.Write([]byte(tc.body)); err != nil {
+					t.Errorf("fixture operation failed: %v", err)
+				}
+			}))
 			defer srv.Close()
 			m := &Client{Key: "secret", URL: srv.URL, Trace: trace}
 			if _, err = m.Complete(context.Background(), nil); err == nil {
@@ -159,7 +164,9 @@ func TestTraceExpiryDuringRequestStopsResponseCapture(t *testing.T) {
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(time.Until(trace.until) + time.Millisecond)
-		w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"ok"}}],"usage":{"cost":0.001}}`))
+		if _, err := w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"ok"}}],"usage":{"cost":0.001}}`)); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer srv.Close()
 	m := &Client{Key: "k", URL: srv.URL, Trace: trace}

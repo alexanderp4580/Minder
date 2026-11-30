@@ -79,7 +79,9 @@ func TestDetailsAreTrimmedAndBlankPairsDropped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	commands.Confirm(preview.Change.ID)
+	if _, err := commands.Confirm(preview.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := db.Items()
 	if len(items[0].Details) != 1 || items[0].Details[0] != (domain.Detail{Label: "Link", Value: "https://x.example"}) {
 		t.Fatalf("%+v", items[0].Details)

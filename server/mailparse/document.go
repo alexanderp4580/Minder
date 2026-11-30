@@ -45,7 +45,7 @@ func pdfParts(ctx context.Context, part domain.CapturePart, used *int) ([]domain
 	if e != nil {
 		return nil, "PDF conversion is unavailable."
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }() // Best-effort removal of temporary conversion files.
 	path := filepath.Join(dir, "source.pdf")
 	if e = os.WriteFile(path, part.Data, 0600); e != nil {
 		return nil, "PDF could not be read."

@@ -18,7 +18,9 @@ func setup(t *testing.T) (*Service, *store.Store) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	return New(s), s
 }
 func TestPreviewConfirmExactlyOnceUndo(t *testing.T) {
@@ -63,7 +65,9 @@ func TestPreviewConfirmExactlyOnceUndo(t *testing.T) {
 func TestUpdateConflictDiscardAndCompleteUndo(t *testing.T) {
 	c, s := setup(t)
 	p, _ := c.Preview(domain.Proposal{Action: "create_item", Title: "Dentist"})
-	c.Confirm(p.Change.ID)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	items, _ := s.Items()
 	item := items[0]
 	a, _ := c.Preview(domain.Proposal{Action: "update_item", ItemID: item.ID, ExpectedVersion: item.Version, Title: "Call dentist"})
@@ -170,8 +174,12 @@ func TestNotificationDoneCanUndoWithoutRearmingOtherChanges(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	c.Confirm(p.Change.ID)
-	reminder.New(s).ScheduleDue(now)
+	if _, err := c.Confirm(p.Change.ID); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
+	if err := reminder.New(s).ScheduleDue(now); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	active, _ := s.ActiveReminders()
 	result, e := reminder.New(s).Act(active[0].Reminder.ID, "done", now)
 	if e != nil {
@@ -183,7 +191,9 @@ func TestNotificationDoneCanUndoWithoutRearmingOtherChanges(t *testing.T) {
 	if _, e = c.Undo(result.Change.UndoID); e != nil {
 		t.Fatal(e)
 	}
-	reminder.New(s).ScheduleDue(now)
+	if err := reminder.New(s).ScheduleDue(now); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	active, _ = s.ActiveReminders()
 	if len(active) != 1 {
 		t.Fatal("Undo lost reminder")

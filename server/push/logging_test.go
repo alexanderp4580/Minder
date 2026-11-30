@@ -58,7 +58,11 @@ func first(records []map[string]any, msg string) map[string]any {
 
 func TestSuccessfulPushIsLoggedWithoutTheToken(t *testing.T) {
 	logs := capture(t)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"name":"projects/p/messages/42"}`)) }))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := w.Write([]byte(`{"name":"projects/p/messages/42"}`)); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
+	}))
 	defer server.Close()
 	f := FCM{ProjectID: "test", Client: server.Client(), Endpoint: server.URL, AccessToken: func(context.Context) (string, error) { return "ACCESSSECRET", nil }}
 	if _, e := f.Send(context.Background(), "DEVICETOKENSECRET", map[string]string{"reminder_id": "r1", "title": "PRIVATETITLE"}); e != nil {
@@ -82,7 +86,9 @@ func TestRejectedPushLogsFirebaseStatusAndErrorCode(t *testing.T) {
 	logs := capture(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
-		w.Write([]byte(`{"error":{"code":404,"status":"NOT_FOUND","message":"Requested entity was not found.","details":[{"@type":"type.googleapis.com/google.firebase.fcm.v1.FcmError","errorCode":"UNREGISTERED"}]}}`))
+		if _, err := w.Write([]byte(`{"error":{"code":404,"status":"NOT_FOUND","message":"Requested entity was not found.","details":[{"@type":"type.googleapis.com/google.firebase.fcm.v1.FcmError","errorCode":"UNREGISTERED"}]}}`)); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer server.Close()
 	f := FCM{ProjectID: "test", Client: server.Client(), Endpoint: server.URL, AccessToken: func(context.Context) (string, error) { return "a", nil }}
@@ -112,7 +118,9 @@ func TestPushAuthorizationAndConnectionCausesAreLogged(t *testing.T) {
 	url := closed.URL
 	closed.Close()
 	f = FCM{ProjectID: "test", Endpoint: url, AccessToken: func(context.Context) (string, error) { return "a", nil }}
-	f.Send(context.Background(), "device", nil)
+	if _, err := f.Send(context.Background(), "device", nil); err == nil {
+		t.Error("expected the injected failure")
+	}
 	var connect map[string]any
 	for _, l := range logs() {
 		if l["msg"] == "push failed" && l["stage"] == "connect" {

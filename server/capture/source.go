@@ -75,7 +75,7 @@ func (s *Service) emailDocument(ctx context.Context, ref domain.SourceRef) (doma
 	if err != nil {
 		return domain.SourceDocument{}, domain.ErrSourceUnreadable
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // Read-only cleanup; the read error is handled below.
 	document, err := s.Parser.Parse(ctx, f)
 	if err != nil {
 		if ctx.Err() != nil {

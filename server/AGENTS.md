@@ -21,6 +21,8 @@ Tests capture logs with `slog.SetDefault` and a mutex-guarded buffer, and assert
 # Work Guidance
 
 Use `toolchain/architecture-check` to enforce package dependencies.
+`server/.golangci.yml` owns the selected correctness rules and production cyclomatic complexity limit of 20. Test assertion counts are excluded from complexity only. Explain specific suppressions in source; check fixture operations and use explicit best-effort cleanup.
+Go 1.27.4 matches the pinned runner and Docker builder. `toolchain/go-quality-check` also verifies module integrity and checks reachable vulnerable symbols.
 Keep old migration files unchanged. Document runtime requirements in README.
 
 # Verification

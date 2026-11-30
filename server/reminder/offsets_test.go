@@ -16,7 +16,7 @@ func TestScheduleAdvancesThroughOffsets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }() // Test cleanup; operation errors are checked separately.
 	start := time.Now().UTC().Add(30 * time.Hour).Truncate(time.Second)
 	item := domain.Item{ID: "appointment", Title: "Fitting", Status: "open", Version: 1, Timezone: "Europe/Amsterdam", Kind: "event",
 		StartAt: start.Format(time.RFC3339), ReminderOffsets: []int{1440, 60}}

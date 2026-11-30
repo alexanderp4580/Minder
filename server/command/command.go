@@ -102,33 +102,7 @@ func previewIn(t port.Transaction, p domain.Proposal, out *domain.Entry) error {
 				return e
 			}
 		} else {
-			if p.RemindAt != "" {
-				after.RemindAt = p.RemindAt
-				after.NagMinutes = p.NagMinutes
-			}
-			if p.NagMinutes != 0 {
-				after.NagMinutes = p.NagMinutes
-			}
-			if p.ClearNag {
-				after.NagMinutes = 0
-			}
-			if p.ClearReminder {
-				after.RemindAt = ""
-				after.NagMinutes = 0
-			}
-			if p.Title != "" {
-				after.Title = p.Title
-			}
-			if p.DueAt != "" || p.ClearDue {
-				after.DueAt = p.DueAt
-			}
-			if p.Notes != "" || p.ClearNotes {
-				after.Notes = p.Notes
-			}
-			if p.Timezone != "" {
-				after.Timezone = p.Timezone
-			}
-			if e := setAttributes(t, p, &after); e != nil {
+			if e := updateItemAttributes(t, p, &after); e != nil {
 				return e
 			}
 		}
@@ -448,4 +422,37 @@ func (c *Service) SetReminders(id string, offsets []int) (out domain.Entry, err 
 		return t.PutPending(p)
 	})
 	return
+}
+
+func updateItemAttributes(t port.Transaction, p domain.Proposal, after *domain.Item) error {
+	if p.RemindAt != "" {
+		after.RemindAt = p.RemindAt
+		after.NagMinutes = p.NagMinutes
+	}
+	if p.NagMinutes != 0 {
+		after.NagMinutes = p.NagMinutes
+	}
+	if p.ClearNag {
+		after.NagMinutes = 0
+	}
+	if p.ClearReminder {
+		after.RemindAt = ""
+		after.NagMinutes = 0
+	}
+	if p.Title != "" {
+		after.Title = p.Title
+	}
+	if p.DueAt != "" || p.ClearDue {
+		after.DueAt = p.DueAt
+	}
+	if p.Notes != "" || p.ClearNotes {
+		after.Notes = p.Notes
+	}
+	if p.Timezone != "" {
+		after.Timezone = p.Timezone
+	}
+	if e := setAttributes(t, p, after); e != nil {
+		return e
+	}
+	return nil
 }

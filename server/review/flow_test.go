@@ -26,7 +26,9 @@ func advance(t *testing.T, c domain.Capture) (domain.Capture, []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() {
+		_ = db.Close() // Test cleanup; operation errors are checked separately.
+	})
 	c.ID, c.Revision = "mail", 1
 	if err = db.Transact(func(tx port.Transaction) error { return review.Advance(tx, &c, previewing) }); err != nil {
 		t.Fatal(err)

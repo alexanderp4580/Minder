@@ -17,7 +17,9 @@ func reminderStore(t *testing.T) (*store.Store, time.Time, domain.Item) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	now := time.Date(2026, 11, 12, 10, 0, 0, 0, time.UTC)
 	i := domain.Item{ID: "item", Title: "Bins", Status: "open", Version: 1, Timezone: "Europe/Amsterdam", RemindAt: now.Format(time.RFC3339), NagMinutes: 15}
 	return s, now, i
@@ -49,7 +51,9 @@ func TestReminderCatchUpNagAndStaleActions(t *testing.T) {
 		t.Fatalf("catchup %+v", h)
 	}
 	first := h[0].Reminder.ID
-	reminder.New(s).ScheduleDue(now.Add(time.Hour))
+	if err := reminder.New(s).ScheduleDue(now.Add(time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	h, _ = s.History(0, 20)
 	if len(h) != 1 {
 		t.Fatal("duplicate firing")
@@ -58,7 +62,9 @@ func TestReminderCatchUpNagAndStaleActions(t *testing.T) {
 	if e != nil || len(d) != 1 {
 		t.Fatal("delivery missing", e)
 	}
-	reminder.New(s).ScheduleDue(now.Add(75 * time.Minute))
+	if err := reminder.New(s).ScheduleDue(now.Add(75 * time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	h, _ = s.History(0, 20)
 	if len(h) != 2 || h[0].Reminder.State != "superseded" {
 		t.Fatalf("nag %+v", h)
@@ -75,12 +81,16 @@ func TestReminderCatchUpNagAndStaleActions(t *testing.T) {
 	if e != nil || again.ID != r.ID {
 		t.Fatal("not idempotent", e)
 	}
-	reminder.New(s).ScheduleDue(now.Add(89 * time.Minute))
+	if err := reminder.New(s).ScheduleDue(now.Add(89 * time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	h, _ = s.ActiveReminders()
 	if len(h) != 0 {
 		t.Fatal("snooze fired early")
 	}
-	reminder.New(s).ScheduleDue(now.Add(90 * time.Minute))
+	if err := reminder.New(s).ScheduleDue(now.Add(90 * time.Minute)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	h, _ = s.ActiveReminders()
 	if len(h) != 1 {
 		t.Fatal("snooze lost")
@@ -100,7 +110,9 @@ func TestReminderCatchUpNagAndStaleActions(t *testing.T) {
 func TestReminderScheduleChangesAndUndoShape(t *testing.T) {
 	s, now, i := reminderStore(t)
 	putReminder(t, s, i)
-	reminder.New(s).ScheduleDue(now)
+	if err := reminder.New(s).ScheduleDue(now); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	old, _ := s.ActiveReminders()
 	i.RemindAt = now.Add(time.Hour).Format(time.RFC3339)
 	i.Version++
@@ -108,7 +120,9 @@ func TestReminderScheduleChangesAndUndoShape(t *testing.T) {
 	if _, e := reminder.New(s).Act(old[0].Reminder.ID, "ack", now); !errors.Is(e, domain.ErrConflict) {
 		t.Fatal("rescheduled action accepted")
 	}
-	reminder.New(s).ScheduleDue(now)
+	if err := reminder.New(s).ScheduleDue(now); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	active, _ := s.ActiveReminders()
 	if len(active) != 0 {
 		t.Fatal("reschedule fired early")
@@ -117,7 +131,9 @@ func TestReminderScheduleChangesAndUndoShape(t *testing.T) {
 	i.NagMinutes = 0
 	i.Version++
 	putReminder(t, s, i)
-	reminder.New(s).ScheduleDue(now.Add(2 * time.Hour))
+	if err := reminder.New(s).ScheduleDue(now.Add(2 * time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	active, _ = s.ActiveReminders()
 	if len(active) != 0 {
 		t.Fatal("cleared reminder fired")
@@ -126,16 +142,22 @@ func TestReminderScheduleChangesAndUndoShape(t *testing.T) {
 	i.NagMinutes = 15
 	i.Version++
 	putReminder(t, s, i)
-	reminder.New(s).ScheduleDue(now.Add(2 * time.Hour))
+	if err := reminder.New(s).ScheduleDue(now.Add(2 * time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	active, _ = s.ActiveReminders()
 	if len(active) != 1 {
 		t.Fatal("restored reminder not caught up")
 	}
-	reminder.New(s).Act(active[0].Reminder.ID, "ack", now.Add(2*time.Hour))
+	if _, err := reminder.New(s).Act(active[0].Reminder.ID, "ack", now.Add(2*time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	i.Title = "New title"
 	i.Version++
 	putReminder(t, s, i)
-	reminder.New(s).ScheduleDue(now.Add(3 * time.Hour))
+	if err := reminder.New(s).ScheduleDue(now.Add(3 * time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	active, _ = s.ActiveReminders()
 	if len(active) != 0 {
 		t.Fatal("title edit rearmed acknowledged reminder")
@@ -144,28 +166,40 @@ func TestReminderScheduleChangesAndUndoShape(t *testing.T) {
 func TestReminderDeliveryRetriesAndDeviceRotation(t *testing.T) {
 	s, now, i := reminderStore(t)
 	putReminder(t, s, i)
-	s.RegisterDevice("phone", "old")
-	reminder.New(s).ScheduleDue(now)
+	if err := s.RegisterDevice("phone", "old"); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
+	if err := reminder.New(s).ScheduleDue(now); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	d, _ := s.Deliveries(now)
 	if len(d) != 1 {
 		t.Fatal("missing delivery")
 	}
-	s.FinishDelivery(d[0], now.Add(time.Minute), false, false)
+	if err := s.FinishDelivery(d[0], now.Add(time.Minute), false, false); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	d, _ = s.Deliveries(now.Add(59 * time.Second))
 	if len(d) != 0 {
 		t.Fatal("retry too early")
 	}
-	s.RegisterDevice("phone", "new")
+	if err := s.RegisterDevice("phone", "new"); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	d, _ = s.Deliveries(now.Add(time.Minute))
 	if len(d) != 1 || d[0].Token != "new" {
 		t.Fatal("token did not rotate")
 	}
-	s.FinishDelivery(d[0], now.Add(time.Minute), true, false)
+	if err := s.FinishDelivery(d[0], now.Add(time.Minute), true, false); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	d, _ = s.Deliveries(now.Add(2 * time.Minute))
 	if len(d) != 0 {
 		t.Fatal("sent again")
 	}
-	s.RegisterDevice("tablet", "tablet-token")
+	if err := s.RegisterDevice("tablet", "tablet-token"); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	d, _ = s.Deliveries(now)
 	if len(d) != 1 || d[0].DeviceID != "tablet" {
 		t.Fatal("new device missed active reminder")
@@ -179,13 +213,16 @@ func TestReminderRestartPersistsAndDueOnlyDoesNotSchedule(t *testing.T) {
 		t.Fatal(e)
 	}
 	putReminder(t, p, i)
-	p.Close()
+	_ = p.Close() // Test cleanup; operation errors are checked separately.
+
 	p, e = store.Open(path)
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer p.Close()
-	reminder.New(p).ScheduleDue(now.Add(time.Hour))
+	defer func() { _ = p.Close() }() // Test cleanup; operation errors are checked separately.
+	if err := reminder.New(p).ScheduleDue(now.Add(time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	h, _ := p.ActiveReminders()
 	if len(h) != 1 {
 		t.Fatal("restart lost schedule")
@@ -194,7 +231,9 @@ func TestReminderRestartPersistsAndDueOnlyDoesNotSchedule(t *testing.T) {
 	i.NagMinutes = 0
 	i.DueAt = now.Format(time.RFC3339)
 	putReminder(t, s, i)
-	reminder.New(s).ScheduleDue(now.Add(time.Hour))
+	if err := reminder.New(s).ScheduleDue(now.Add(time.Hour)); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	h, _ = s.ActiveReminders()
 	if len(h) != 0 {
 		t.Fatal("due-only item notified")
@@ -206,7 +245,9 @@ func TestDoneOnARepeatingItemMovesItForwardAndUndoRestoresIt(t *testing.T) {
 	i.DueAt = now.Format(time.RFC3339)
 	i.Recurrence = &domain.Recurrence{Every: "weekly", Interval: 1}
 	putReminder(t, s, i)
-	reminder.New(s).ScheduleDue(now)
+	if err := reminder.New(s).ScheduleDue(now); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	active, _ := s.ActiveReminders()
 	result, e := reminder.New(s).Act(active[0].Reminder.ID, "done", now)
 	if e != nil {

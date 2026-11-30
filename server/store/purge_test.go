@@ -15,7 +15,7 @@ func TestPurgeItemRemovesItsDataAndKeepsOthers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }() // Test cleanup; operation errors are checked separately.
 	one := domain.Item{ID: "i1", Title: "Dentist", Status: "open", Version: 1, Timezone: "Europe/Amsterdam", DueAt: "2099-01-01T09:00:00Z", RemindAt: "2099-01-01T08:00:00Z", NagMinutes: 15}
 	two := domain.Item{ID: "i2", Title: "Other", Status: "open", Version: 1}
 	pending := func(id, item, entry, result string) domain.Pending {

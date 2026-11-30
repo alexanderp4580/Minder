@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"testing"
@@ -24,12 +25,13 @@ func TestMigrationAndDurableHistory(t *testing.T) {
 	if entry.ID == "" || entry.Cursor < 1 {
 		t.Fatal("entry lacks cursor")
 	}
-	s.Close()
+	_ = s.Close() // Test cleanup; operation errors are checked separately.
+
 	s, err = Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	entries, err := s.History(0, 50)
 	if err != nil || len(entries) != 1 || entries[0].Text != "Call dentist" {
 		t.Fatalf("history: %v %v", entries, err)
@@ -42,7 +44,7 @@ func TestSchemaRejectsInvalidItemState(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	for _, b := range []string{`{"title":"Bad","status":"typo","version":1}`, `{"title":"Bad","status":"open","version":0}`, `{"title":"","status":"open","version":1}`} {
 		if _, e = s.db.Exec("INSERT INTO item(id,body) VALUES(?,?)", domain.NewID(), b); e == nil {
 			t.Fatalf("invalid item accepted: %s", b)
@@ -55,12 +57,12 @@ func TestUsageReservationBlocksAndSettles(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	id, e := s.ReserveUsage(0.03, 0.02)
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = s.ReserveUsage(0.03, 0.02); e != domain.ErrLimit {
+	if _, e = s.ReserveUsage(0.03, 0.02); !errors.Is(e, domain.ErrLimit) {
 		t.Fatalf("budget allowed overlapping request: %v", e)
 	}
 	if e = s.SettleUsage(id, 0.001, map[string]any{"cost_usd": 0.001}); e != nil {
@@ -100,12 +102,13 @@ func TestOpenUpgradesAnOlderDatabase(t *testing.T) {
 	if _, e = old.Exec(`INSERT INTO chat_entry(id,body) VALUES('e1','{"id":"e1","kind":"user","text":"Kept"}'); INSERT INTO event(entry_id,body) VALUES('e1','{}'); PRAGMA user_version=1`); e != nil {
 		t.Fatal(e)
 	}
-	old.Close()
+	_ = old.Close() // Test cleanup; operation errors are checked separately.
+
 	s, e := Open(path)
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	if v := userVersion(t, s); v != len(steps()) {
 		t.Fatalf("user_version %d, want %d", v, len(steps()))
 	}
@@ -126,9 +129,11 @@ func TestOpenRefusesADatabaseFromANewerRelease(t *testing.T) {
 	if _, e = s.db.Exec("PRAGMA user_version=99"); e != nil {
 		t.Fatal(e)
 	}
-	s.Close()
+	_ = s.Close() // Test cleanup; operation errors are checked separately.
+
 	if s, e = Open(path); e == nil {
-		s.Close()
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+
 		t.Fatal("a newer database was opened")
 	}
 }
@@ -138,7 +143,7 @@ func TestBoardGroupsUndatedTasksAndLeavesDatedItemsOut(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	now := domain.Now()
 	for _, i := range []domain.Item{
 		{ID: "a", Title: "Call plumber", Status: "open", Kind: "task", Timezone: "UTC", Version: 1, CreatedAt: now, UpdatedAt: now},
@@ -160,7 +165,7 @@ func TestBoardReadMatchesFilteringEveryItemInGo(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	now := time.Now().UTC()
 	stamp := func(days int) string { return now.AddDate(0, 0, days).Format(time.RFC3339Nano) }
 	base := func(id string, status domain.ItemStatus, edit func(*domain.Item)) domain.Item {
@@ -226,7 +231,7 @@ func TestBoardReadMatchesTheGoRulesForEveryCombination(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }() // Test cleanup; operation errors are checked separately.
 	now := time.Now().UTC()
 	stamp := func(days int) string { return now.AddDate(0, 0, days).Format(time.RFC3339Nano) }
 	n := 0

@@ -52,7 +52,7 @@ func migrate(db *sql.DB) (applied int, err error) {
 			_, e = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", v+1))
 		}
 		if e != nil {
-			tx.Rollback()
+			_ = tx.Rollback() // Preserve the migration error.
 			slog.Error("migration failed", "name", all[v], "from_version", v, "error", e)
 			return applied, fmt.Errorf("migration %s failed: %w", all[v], e)
 		}
@@ -85,17 +85,20 @@ func Open(path string) (*Store, error) {
 	applied, e := migrate(db)
 	if e != nil {
 		slog.Error("database open failed", "path", path, "stage", "migrate", "error", e)
-		db.Close()
+		_ = db.Close() // Preserve the startup error.
 		return nil, e
 	}
 	st := &Store{db: db}
 	if e = st.seedProfiles(); e != nil {
 		slog.Error("database open failed", "path", path, "stage", "seed profiles", "error", e)
-		db.Close()
+		_ = db.Close() // Preserve the startup error.
 		return nil, e
 	}
 	var version int
-	db.QueryRow("PRAGMA user_version").Scan(&version)
+	if e := db.QueryRow("PRAGMA user_version").Scan(&version); e != nil {
+		_ = db.Close() // Preserve the read failure.
+		return nil, e
+	}
 	slog.Info("database opened", "path", path, "schema_version", version, "migrations_applied", applied, "duration_ms", time.Since(started).Milliseconds())
 	return st, nil
 }
@@ -130,7 +133,7 @@ func (s *Store) Write(fn func(*Tx) error) (err error) {
 		slog.Error("transaction could not begin", "error", e)
 		return e
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }() // Rollback after Commit returns sql.ErrTxDone.
 	if e = fn(&Tx{tx}); e != nil {
 		slog.Debug("transaction rolled back", "error", e)
 		return e
@@ -158,7 +161,7 @@ func queryAll[T any](q queryer, query string, args ...any) ([]T, error) {
 	if e != nil {
 		return nil, e
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }() // Rows.Err is checked before success.
 	out := []T{}
 	for rows.Next() {
 		var raw string
@@ -198,7 +201,7 @@ func (t *Tx) PutItem(i domain.Item) error {
 	previous, err := t.Item(i.ID)
 	if err == nil {
 		old = &previous
-	} else if err != domain.ErrNotFound {
+	} else if !errors.Is(err, domain.ErrNotFound) {
 		return err
 	}
 

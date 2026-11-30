@@ -125,21 +125,10 @@ func (s *Service) Act(id string, action domain.ReminderAction, now time.Time) (o
 		text := "Reminder acknowledged: " + item.Title + "."
 		var change *domain.Change
 		if action == domain.ReminderDone {
-			before := item
-			if err = domain.Complete(&item, now); err != nil {
+			text, change, err = completeReminder(tx, item, now)
+			if err != nil {
 				return err
 			}
-			item.Version++
-			item.UpdatedAt = domain.Now()
-			if err = tx.PutItem(item); err != nil {
-				return err
-			}
-			undoID := domain.NewID()
-			if err = tx.PutAudit(domain.Audit{ID: undoID, Actor: domain.ActorOwner, Before: &before, After: item}); err != nil {
-				return err
-			}
-			text = "Done: " + item.Title + "."
-			change = &domain.Change{Action: domain.ActionCompleteItem, ItemTitle: item.Title, State: domain.ChangeConfirmed, UndoID: undoID}
 		} else {
 			if err = tx.CloseReminders(item.ID, action.Closed()); err != nil {
 				return err
@@ -181,4 +170,25 @@ func (s *Service) Act(id string, action domain.ReminderAction, now time.Time) (o
 	}
 	slog.Info("reminder action", "action", action, "occurrence_id", id, "item_id", itemID, "entry_id", out.ID, "next", next)
 	return
+}
+
+func completeReminder(tx port.Transaction, item domain.Item, now time.Time) (string, *domain.Change, error) {
+	var err error
+
+	before := item
+	if err = domain.Complete(&item, now); err != nil {
+		return "", nil, err
+	}
+	item.Version++
+	item.UpdatedAt = domain.Now()
+	if err = tx.PutItem(item); err != nil {
+		return "", nil, err
+	}
+	undoID := domain.NewID()
+	if err = tx.PutAudit(domain.Audit{ID: undoID, Actor: domain.ActorOwner, Before: &before, After: item}); err != nil {
+		return "", nil, err
+	}
+	text := "Done: " + item.Title + "."
+	change := &domain.Change{Action: domain.ActionCompleteItem, ItemTitle: item.Title, State: domain.ChangeConfirmed, UndoID: undoID}
+	return text, change, nil
 }

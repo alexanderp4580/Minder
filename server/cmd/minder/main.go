@@ -64,7 +64,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return errors.New("Database could not open")
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }() // Store.Close logs shutdown errors.
 	commands := command.New(database)
 	model := &openrouter.Client{Key: settings.ModelKey, Model: settings.Model, URL: settings.ModelEndpoint, Cache: settings.PromptCache}
 	model.Trace, err = openrouter.NewTrace(settings.AgentTraceDir, settings.AgentTraceUntil)

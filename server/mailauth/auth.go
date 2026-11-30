@@ -64,28 +64,8 @@ func (v *Verifier) Authenticate(r *http.Request, raw []byte, now time.Time) (out
 	if dec.Decode(&out) != nil {
 		return domain.CaptureEnvelope{}, deny("bad_envelope_fields")
 	}
-	if out.DMARC != "pass" {
-		return domain.CaptureEnvelope{}, deny("dmarc_not_pass")
-	}
-	if !strings.EqualFold(out.To, v.settings.Recipient) {
-		return domain.CaptureEnvelope{}, deny("recipient_mismatch")
-	}
-	allowed := false
-	for _, a := range v.settings.AllowedSenders {
-		if strings.EqualFold(a, out.From) {
-			allowed = true
-		}
-	}
-	if !allowed {
-		return domain.CaptureEnvelope{}, deny("sender_not_allowed")
-	}
-	msg, e := mail.ReadMessage(bytes.NewReader(raw))
-	if e != nil || len(msg.Header["From"]) != 1 {
-		return domain.CaptureEnvelope{}, deny("bad_message_from")
-	}
-	from, e := mail.ParseAddressList(msg.Header.Get("From"))
-	if e != nil || len(from) != 1 || !strings.EqualFold(from[0].Address, out.From) {
-		return domain.CaptureEnvelope{}, deny("from_header_mismatch")
+	if err := v.validateEnvelope(raw, out); err != nil {
+		return domain.CaptureEnvelope{}, err
 	}
 	out.RequestID = id
 	return out, nil
@@ -96,3 +76,32 @@ type Denied struct{ reason string }
 
 func (d *Denied) Error() string  { return "Email sender or signature is invalid" }
 func (d *Denied) Reason() string { return d.reason }
+
+func (v *Verifier) validateEnvelope(raw []byte, out domain.CaptureEnvelope) error {
+	deny := func(reason string) error { return &Denied{reason} }
+	if out.DMARC != "pass" {
+		return deny("dmarc_not_pass")
+	}
+	if !strings.EqualFold(out.To, v.settings.Recipient) {
+		return deny("recipient_mismatch")
+	}
+	allowed := false
+	for _, a := range v.settings.AllowedSenders {
+		if strings.EqualFold(a, out.From) {
+			allowed = true
+		}
+	}
+	if !allowed {
+		return deny("sender_not_allowed")
+	}
+	msg, e := mail.ReadMessage(bytes.NewReader(raw))
+	if e != nil || len(msg.Header["From"]) != 1 {
+		return deny("bad_message_from")
+	}
+	from, e := mail.ParseAddressList(msg.Header.Get("From"))
+	if e != nil || len(from) != 1 || !strings.EqualFold(from[0].Address, out.From) {
+		return deny("from_header_mismatch")
+	}
+
+	return nil
+}

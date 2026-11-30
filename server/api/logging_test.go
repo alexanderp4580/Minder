@@ -81,7 +81,9 @@ func loggedServer(t *testing.T, auth Authenticator) (*Server, *store.Store) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	return testServer(t, s, nil, replier{s}, auth, ""), s
 }
 
@@ -140,7 +142,9 @@ func TestRejectedRequestsAreLoggedAsWarnings(t *testing.T) {
 func TestServerErrorLogsTheRealCauseButNotTheResponse(t *testing.T) {
 	logs := captureLogs(t)
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	h := testServer(t, s, nil, replier{s}, nil, "")
 	h.queries = failingQueries{h.queries}
 	rec := httptest.NewRecorder()
@@ -157,7 +161,9 @@ func TestServerErrorLogsTheRealCauseButNotTheResponse(t *testing.T) {
 func TestPanicIsRecoveredAndLoggedWithStack(t *testing.T) {
 	logs := captureLogs(t)
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	h := testServer(t, s, nil, replier{s}, nil, "")
 	h.queries = panicQueries{h.queries}
 	rec := httptest.NewRecorder()
@@ -232,7 +238,9 @@ func TestEventStreamLogsOpenAndClose(t *testing.T) {
 	logs := captureLogs(t)
 	h, s := loggedServer(t, nil)
 	h.PingInterval = 10 * time.Millisecond
-	s.AddEntry(domain.Entry{Kind: "minder", Text: "hello"})
+	if _, err := s.AddEntry(domain.Entry{Kind: "minder", Text: "hello"}); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequest("GET", "/v1/events?after=0", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()

@@ -32,7 +32,9 @@ func TestChatHistoryAndStreamReconnect(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	h := testServer(t, s, command.New(s), replier{s}, nil, "")
 	h.PingInterval = 20 * time.Millisecond
 	srv := httptest.NewServer(h)
@@ -41,13 +43,15 @@ func TestChatHistoryAndStreamReconnect(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }() // Test cleanup; operation errors are checked separately.
 	if resp.StatusCode != 202 {
 		b, _ := io.ReadAll(resp.Body)
 		t.Fatal(resp.Status, string(b))
 	}
 	var accepted map[string]any
-	json.NewDecoder(resp.Body).Decode(&accepted)
+	if err := json.NewDecoder(resp.Body).Decode(&accepted); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if accepted["reply_id"] == nil {
 		t.Fatal("reply id missing")
 	}
@@ -70,7 +74,7 @@ func TestChatHistoryAndStreamReconnect(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }() // Test cleanup; operation errors are checked separately.
 	scanner := bufio.NewScanner(resp.Body)
 	seen, ping := false, false
 	for scanner.Scan() {
@@ -89,7 +93,9 @@ func TestChatHistoryAndStreamReconnect(t *testing.T) {
 }
 func TestInvalidRequests(t *testing.T) {
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	h := testServer(t, s, command.New(s), replier{s}, nil, "")
 	for _, input := range []string{`{`, `{"text":""}`, `{"text":"ok","unknown":true}`} {
 		r := httptest.NewRequest("POST", "/v1/chat/messages", strings.NewReader(input))
@@ -118,7 +124,9 @@ func TestBudgetErrorIsReturnedBeforeAcceptingMessage(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	h := testServer(t, s, command.New(s), blockedReplier{}, nil, "")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("POST", "/v1/chat/messages", strings.NewReader(`{"text":"Call plumber"}`)))
@@ -136,7 +144,9 @@ func TestPublicLogoDoesNotExposePrivateRoutes(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	h := testServer(t, s, command.New(s), replier{s}, rejectingAuthenticator{}, "")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/brand/minder-icon.png", nil))
@@ -171,7 +181,9 @@ func TestReminderRoutesNeedAuthAndRejectInvalidBodies(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	locked := testServer(t, s, command.New(s), replier{s}, rejectingAuthenticator{}, "")
 	for _, path := range []string{"/v1/reminders", "/v1/push/config", "/v1/push/devices", "/v1/reminders/id/done"} {
 		w := httptest.NewRecorder()
@@ -205,14 +217,16 @@ func TestItemsRangeReturnsPlacedItemsOnly(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	for _, i := range []domain.Item{
 		{ID: "start", Title: "Dentist", Status: "open", Version: 1, Timezone: "Europe/Amsterdam", StartAt: "2026-11-13T09:00:00Z", DueAt: "2026-12-30T09:00:00Z"},
 		{ID: "due", Title: "Taxes", Status: "open", Version: 1, Timezone: "Europe/Amsterdam", DueAt: "2026-11-20T09:00:00Z"},
 		{ID: "edge", Title: "Edge", Status: "open", Version: 1, Timezone: "Europe/Amsterdam", DueAt: "2026-12-01T00:00:00Z"},
 		{ID: "undated", Title: "Someday", Status: "open", Version: 1, Timezone: "Europe/Amsterdam"},
 	} {
-		i := i
+
 		if e = s.Write(func(tx *store.Tx) error { return tx.PutItem(i) }); e != nil {
 			t.Fatal(e)
 		}
@@ -222,7 +236,12 @@ func TestItemsRangeReturnsPlacedItemsOnly(t *testing.T) {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "/v1/items"+query, nil))
 		var items []domain.Item
-		json.NewDecoder(w.Body).Decode(&items)
+		if w.Code != 200 {
+			return w.Code, items
+		}
+		if err := json.NewDecoder(w.Body).Decode(&items); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 		return w.Code, items
 	}
 	code, items := get("?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z")
@@ -247,7 +266,9 @@ func TestBrandingServesOnlyTheGuideFilesAfterSignIn(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	dir := t.TempDir()
 	for name, body := range map[string]string{"index.html": "<h1>Guide</h1>", "app-icon.svg": "<svg/>", "app-icon.png": "png", "AGENTS.md": "private notes"} {
 		if e = os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); e != nil {
@@ -303,7 +324,9 @@ func TestAssistantPanicBecomesAnErrorEntryAndFreesTheServer(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	h := testServer(t, s, command.New(s), panicReplier{}, nil, "")
 	for range 2 {
 		w := httptest.NewRecorder()
@@ -344,7 +367,9 @@ func TestSetRemindersRouteUpdatesPendingChangesOnly(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	commands := command.New(s)
 	h := testServer(t, s, commands, replier{s}, nil, "")
 	entry, e := commands.Preview(domain.Proposal{Action: "create_item", Title: "Fitting", Kind: "event", StartAt: time.Now().UTC().Add(72 * time.Hour).Format(time.RFC3339)})
@@ -378,7 +403,9 @@ func TestDeleteItemRouteGivesAPreviewThatConfirmsThroughTheChangeRoutes(t *testi
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	commands := command.New(s)
 	h := testServer(t, s, commands, replier{s}, nil, "")
 	created, e := commands.Preview(domain.Proposal{Action: "create_item", Title: "Fitting", DueAt: "2099-01-01T10:00:00Z", Timezone: "Europe/Amsterdam"})
@@ -425,7 +452,9 @@ func TestChatServesOptionsOnlyForAPlaceLookupOffer(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	offer, _ := domain.OfferText(domain.Offer{Kind: domain.LookupMaps, Query: "SnowWorld Landgraaf"})
 	for _, entry := range []domain.Entry{{Kind: "minder", Text: "Hello."}, {Kind: "minder", Text: offer}, {Kind: "user", Text: offer}} {
 		if _, e = s.AddEntry(entry); e != nil {
@@ -441,7 +470,8 @@ func TestChatServesOptionsOnlyForAPlaceLookupOffer(t *testing.T) {
 		}
 		var got []map[string]any
 		e = json.NewDecoder(resp.Body).Decode(&got)
-		resp.Body.Close()
+		_ = resp.Body.Close() // Test cleanup; operation errors are checked separately.
+
 		if e != nil || len(got) == 0 {
 			t.Fatalf("%s: %v %v", path, got, e)
 		}
@@ -465,7 +495,9 @@ func toStrings(v any) []string {
 
 func TestAMessageUpToTheSourceBudgetIsAcceptedEvenWhenEveryByteNeedsAJSONEscape(t *testing.T) {
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	h := testServer(t, s, command.New(s), replier{s}, nil, "")
 	text := strings.Repeat("<", conversation.MaxMessageBytes) // each byte encodes as six characters
 	body, _ := json.Marshal(map[string]string{"text": text})
@@ -482,7 +514,9 @@ func TestAMessageUpToTheSourceBudgetIsAcceptedEvenWhenEveryByteNeedsAJSONEscape(
 
 func TestAnOversizedMessageIsRejectedVisiblyBeforeAnythingIsSaved(t *testing.T) {
 	s, _ := store.Open(filepath.Join(t.TempDir(), "db"))
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() {
+		_ = s.Close() // Test cleanup; operation errors are checked separately.
+	})
 	h := testServer(t, s, command.New(s), replier{s}, nil, "")
 	body, _ := json.Marshal(map[string]string{"text": strings.Repeat("a", conversation.MaxMessageBytes+1)})
 	w := httptest.NewRecorder()

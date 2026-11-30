@@ -10,7 +10,7 @@ Database opening, SQL migrations, transactions, JSON rows, event cursors, schedu
 
 Only this package imports SQLite or executes SQL. Implement application contracts without application imports.
 Keep derived reminder schedules in the same transaction as item/profile writes. Domain owns projection rules.
-Return domain not-found errors for missing rows. Keep storage failures distinct from conflicts.
+Return domain not-found errors for missing rows. Keep storage failures distinct from conflicts. Check row iteration before accepting collected values; a partial read must abort the transaction.
 No snooze choices, reminder messages, action orchestration or provider calls belong here.
 
 ItemsBetween selects overlapping event/date ranges, including stays that start before the query window.

@@ -29,8 +29,9 @@ func New(root string) (*Store, error) {
 	if e != nil {
 		return nil, e
 	}
-	f.Close()
-	os.Remove(f.Name())
+	if e := errors.Join(f.Close(), os.Remove(f.Name())); e != nil {
+		return nil, e
+	}
 	return &Store{root}, nil
 }
 func (s *Store) path(source, id string) (string, error) {
@@ -54,8 +55,8 @@ func (s *Store) Save(ctx context.Context, source, id string, raw io.Reader, limi
 	if e != nil {
 		return "", 0, e
 	}
-	defer os.Remove(f.Name())
-	defer f.Close()
+	defer func() { _ = os.Remove(f.Name()) }() // Best effort after failure or successful rename.
+	defer func() { _ = f.Close() }()           // Successful writes explicitly sync and close below.
 	h := sha256.New()
 	size, e = io.Copy(io.MultiWriter(f, h), io.LimitReader(raw, limit+1))
 	if e != nil {
@@ -80,8 +81,7 @@ func (s *Store) Save(ctx context.Context, source, id string, raw io.Reader, limi
 	if e != nil {
 		return "", 0, e
 	}
-	e = d.Sync()
-	d.Close()
+	e = errors.Join(d.Sync(), d.Close())
 	if e != nil {
 		return "", 0, e
 	}
