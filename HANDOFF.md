@@ -1,6 +1,6 @@
 # Handoff
 
-State on 2026-12-02. Production runs `9738b95` from branch `event-start-notifications` (app 0.17.0+49). Coolify deployment `xsy44qihbh1dptwvuvjxhgi3` finished; read-back is `running:healthy` on that branch and commit. No schema change. Rollback pin: `main` at `fd27ac2`. `main` is not merged; the merge waits for the owner's approval. The detached worktrees and the board stash were removed on 2026-12-02 after a check that `main` holds their work.
+State on 2026-12-02. Production runs `94a298b` from `main` (app 0.17.0+49). Coolify deployment `xfzmg3lequnvxsi3a35uad1h` finished; read-back is `running:healthy` on that branch and commit, and the startup catch-up changed 0 schedules on this second run. No schema change. Rollback pin: `fd27ac2` on `main`. The owner approved the merge; the feature branch is deleted locally and on origin, so only `main` remains. The detached worktrees and the board stash were removed on 2026-12-02 after a check that `main` holds their work.
 
 ## Event start notifications (0.17.0+49)
 
