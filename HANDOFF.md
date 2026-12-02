@@ -1,6 +1,18 @@
 # Handoff
 
-State on 2026-11-30. Production runs `fd27ac2` from `main` (app 0.16.1+48). Coolify deployment `ku0fgbut8xqf5nnd1nkto0su` finished; application read-back is `running:healthy` on that commit. No schema change. Rollback pin: `2f6a00d`. The owner authorized merging all work, deployment, the new APK and removal of old branches. Both quality branches are merged and deleted; only `main` remains locally and on origin. Detached worktrees and the archived board stash remain preserved.
+State on 2026-12-02. Production runs `9738b95` from branch `event-start-notifications` (app 0.17.0+49). Coolify deployment `xsy44qihbh1dptwvuvjxhgi3` finished; read-back is `running:healthy` on that branch and commit. No schema change. Rollback pin: `main` at `fd27ac2`. `main` is not merged; the merge waits for the owner's approval. The detached worktrees and the board stash were removed on 2026-12-02 after a check that `main` holds their work.
+
+## Event start notifications (0.17.0+49)
+
+Every open event notifies at its start (`start_at`, or 00:00 local on `start_date`) after its other reminders. Done, Open and Snooze on an earlier event reminder close only that reminder; Done on the start notification completes the event. `ScheduleEventStarts` adds start notifications to existing events at server start. Event details read `1 day, 1 hour before, at start` or `At start`. The agent prompt says events notify at their start. Design and plan: [design](docs/superpowers/specs/2026-12-02-event-start-notifications-design.md), [plan](docs/superpowers/plans/2026-12-02-event-start-notifications.md).
+
+`toolchain/check` exited 0 (335 Flutter tests, Go race/vet, Go and Flutter quality gates, architecture, DOX). Release web built; the calendar scenario passed and the reminder scenario passed on rerun after one page-load timeout. Production startup logged `event start notifications checked` with 13 events and 1 schedule changed, no warnings or errors.
+
+APK `.local/artifacts/Minder-0.17.0-arm64.apk`: 19,753,266 bytes, version code 2049, package `io.liveleds.minder`, signer matches 0.16.1, compiled API address is production. SHA-256 `c16b84c9304af304b946d538751f19f390772c0cd0514c6d442d264f97a1faaf`. Telegram confirmed delivery as message 2281 with the matching file size. No physical-phone verification was performed.
+
+`tokencrypt run` passes only the last `--with` secret; nest two `run` calls to pass both Telegram values.
+
+## Release 0.16.1+48
 
 APK `.local/artifacts/Minder-0.16.1-arm64.apk`: 19,753,266 bytes, version code 2048, package `io.liveleds.minder`, arm64 only. Its verified signer matches 0.16.0, and its compiled API address is production. SHA-256 `e41a1701bb1058b003afdc4d3b65b781d0e902204475b3cbabdbd67d6bb6aedc`. Telegram confirmed delivery as message 2249 with the matching file size. A copy is also in the session workspace. No physical-phone verification was performed.
 
