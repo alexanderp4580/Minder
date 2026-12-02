@@ -43,7 +43,6 @@ func main() {
 	}
 }
 
-// openStore opens the database and schedules event start notifications before any worker runs.
 func openStore(path string) (*store.Store, error) {
 	database, err := store.Open(path)
 	if err != nil {

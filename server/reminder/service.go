@@ -159,7 +159,6 @@ func (s *Service) Act(id string, action domain.ReminderAction, now time.Time) (o
 	return
 }
 
-// continueSchedule closes the current firing and moves the schedule on. It returns the next firing time for the log.
 func continueSchedule(tx port.Transaction, schedule domain.ReminderSchedule, item domain.Item, action domain.ReminderAction, now time.Time) (string, error) {
 	if err := tx.CloseReminders(item.ID, action.Closed()); err != nil {
 		return "", err
@@ -176,7 +175,6 @@ func continueSchedule(tx port.Transaction, schedule domain.ReminderSchedule, ite
 	return next, tx.UpdateSchedule(schedule)
 }
 
-// nextAfterAction keeps an event's later notifications: acting on an earlier reminder never skips the start.
 func nextAfterAction(item domain.Item, action domain.ReminderAction, now time.Time) (time.Time, domain.ReminderState, error) {
 	pending, eventPending := domain.NextEventNotice(item, now)
 	if action.Snoozes() {

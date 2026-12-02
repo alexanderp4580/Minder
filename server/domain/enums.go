@@ -202,5 +202,4 @@ func (a ReminderAction) Valid() bool {
 // Closed is the state a firing keeps after this action closed it.
 func (a ReminderAction) Closed() ReminderState { return ReminderState(a) }
 
-// Snoozes reports whether the action postpones the reminder.
 func (a ReminderAction) Snoozes() bool { return a.Valid() && a != ReminderAck && a != ReminderDone }

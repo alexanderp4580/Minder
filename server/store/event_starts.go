@@ -8,8 +8,6 @@ import (
 	"github.com/alexanderp4580/Minder/server/domain"
 )
 
-// ScheduleEventStarts gives each live event its next pending notification.
-// It runs at start, so events saved before start notifications existed, or whose chain an older server ended, fire too.
 func (s *Store) ScheduleEventStarts(now time.Time) (changed int, err error) {
 	checked := 0
 	err = s.Write(func(t *Tx) error {

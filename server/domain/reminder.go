@@ -84,7 +84,6 @@ func ProjectReminder(item Item, profile *Profile) ReminderProjection {
 	return ReminderProjection{at, nag, at != "" && (item.Status == ItemOpen || item.Status == ItemInProgress), offsets}
 }
 
-// pendingBefore reports whether a reminder is still to come and fires before the next one.
 func pendingBefore(at string, now, next time.Time) bool {
 	t, e := time.Parse(time.RFC3339, at)
 	return e == nil && t.After(now) && t.Before(next)
@@ -166,7 +165,6 @@ func NextReminder(i Item, after time.Time) (time.Time, bool) {
 	return next, found
 }
 
-// NextEventNotice returns the next notification still due for an event. Other kinds have none.
 func NextEventNotice(i Item, after time.Time) (time.Time, bool) {
 	if i.Kind != KindEvent {
 		return time.Time{}, false
@@ -174,7 +172,6 @@ func NextEventNotice(i Item, after time.Time) (time.Time, bool) {
 	return NextReminder(i, after)
 }
 
-// eventStart is when an event begins: its start time, or local midnight on its start date.
 func eventStart(i Item) (time.Time, bool) {
 	if i.Kind != KindEvent {
 		return time.Time{}, false
