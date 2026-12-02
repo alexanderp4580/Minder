@@ -63,7 +63,7 @@ Each line has `time`, `level` and `msg`. These fields appear on the lines named.
 | Model | `model request`, `model response`, `model request failed`, `model reply rejected` | `model`, `status`, `finish_reason`, `tool_calls`, `prompt_tokens`, `cost_usd`, `stage`, `reason`, `response_bytes` |
 | Changes | `change previewed`, `change confirmed`, `change confirm repeated`, `change discarded`, `change undone`, `change refreshed`, and the matching `rejected` lines | `action`, `change_id`, `item_id`, `version`, `fields`, `error_code` |
 | Items | `item saved`, `item deleted`, `reminder schedule set`, `reminder schedule cancelled` | `reminder_active`, `reminder_at`, `nag_minutes`, `status`, `created` |
-| Reminders | `reminder fired`, `reminder action`, `reminder action rejected` | `scheduled_at`, `late_seconds`, `next`, `action`, `occurrence_id` |
+| Reminders | `reminder fired`, `reminder action`, `reminder action rejected`, `event start notifications checked`, `event start notification restored` | `scheduled_at`, `late_seconds`, `next`, `action`, `occurrence_id`, `events`, `schedules_changed` |
 | Push | `push device registered`, `push device replaced`, `deliveries queued`, `push delivered`, `push sent`, `push delivery failed`, `push rejected`, `push failed`, `push device removed` | `device_id`, `token_fp`, `devices`, `status`, `fcm_status`, `fcm_error_code`, `token_invalid`, `stage` |
 | Worker | `reminder worker started`, `reminder worker heartbeat`, `reminder worker tick failed` | see Heartbeat |
 | Store | `slow transaction`, `usage reservation refused`, `transaction commit failed` | `duration_ms`, `waited_ms` |

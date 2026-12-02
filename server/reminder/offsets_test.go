@@ -46,13 +46,19 @@ func TestScheduleAdvancesThroughOffsets(t *testing.T) {
 	if err = svc.ScheduleDue(start.Add(-time.Hour + time.Second)); err != nil {
 		t.Fatal(err)
 	}
+	if third := at(); !third.Equal(start) {
+		t.Fatal("did not advance to the event start", third)
+	}
+	if err = svc.ScheduleDue(start.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
 	var s domain.ReminderSchedule
 	_ = db.Transact(func(tx port.Transaction) (e error) { s, e = tx.Schedule("appointment"); return })
 	if s.State != "waiting" {
-		t.Fatal("schedule after the last offset", s)
+		t.Fatal("schedule after the event start", s)
 	}
 	active, _ := svc.Active()
 	if len(active) != 1 {
-		t.Fatal("expected the second occurrence to supersede the first", len(active))
+		t.Fatal("expected each occurrence to supersede the one before", len(active))
 	}
 }

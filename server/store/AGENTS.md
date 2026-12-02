@@ -13,6 +13,8 @@ Keep derived reminder schedules in the same transaction as item/profile writes. 
 Return domain not-found errors for missing rows. Keep storage failures distinct from conflicts. Check row iteration before accepting collected values; a partial read must abort the transaction.
 No snooze choices, reminder messages, action orchestration or provider calls belong here.
 
+`ScheduleEventStarts(now)` runs once at server start, before the reminder worker. For each open or in-progress event with a pending `NextEventNotice` it creates a missing schedule, reactivates an ended one or brings a later active one forward. It is idempotent and logs counts only.
+
 ItemsBetween selects overlapping event/date ranges, including stays that start before the query window.
 
 Capture rows persist jobs, leases, revisions and provenance. Ingestion receipts and source links are unique; ClaimCapture serializes lease acquisition.

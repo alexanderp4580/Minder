@@ -390,7 +390,7 @@ void main() {
         await tester.tap(find.text('Dentist').last);
         await tester.pumpAndSettle();
         expect(find.text('Notes'), findsOneWidget);
-        await tester.ensureVisible(find.text('1 hour before'));
+        await tester.ensureVisible(find.text('1 hour before, at start'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await finish(tester, c);
@@ -485,7 +485,7 @@ void main() {
       }
       expect(find.text('Event'), findsOneWidget);
       expect(find.text('Bring ID'), findsOneWidget);
-      expect(find.text('1 day, 1 hour before'), findsOneWidget);
+      expect(find.text('1 day, 1 hour before, at start'), findsOneWidget);
       tester.view.physicalSize = const Size(412, 1600);
       await tester.pumpAndSettle();
       await expectLater(
@@ -497,6 +497,26 @@ void main() {
       await tester.tap(find.text('Hide details'));
       await tester.pumpAndSettle();
       expect(find.text('Notes'), findsNothing);
+      await finish(tester, c);
+    });
+
+    testWidgets('an event notifies at its start and a task does not', (
+      tester,
+    ) async {
+      var (_, c) = await show(tester, appointment());
+      await tester.ensureVisible(find.text('Details'));
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reminders'), findsOneWidget);
+      expect(find.text('At start'), findsOneWidget);
+      await finish(tester, c);
+
+      (_, c) = await show(tester, appointment(kind: 'task'));
+      await tester.ensureVisible(find.text('Details'));
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reminders'), findsNothing);
+      expect(find.text('At start'), findsNothing);
       await finish(tester, c);
     });
 

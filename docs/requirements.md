@@ -125,6 +125,7 @@ Each list or project can be opened in any view. The view choice is remembered pe
 - Insistent/ringing mode for the highest priority.
 - No global quiet hours. The profile of the item sets how loud a reminder is (see §6.3).
 - **Catch-up:** a reminder is a critical message, so the server never skips one. After downtime it sends every missed reminder and marks it as late.
+- **Event start:** every open event notifies at its start, in addition to its other reminders. A date-only event notifies at 00:00 local time. Acting on an earlier reminder of an event does not cancel the start notification.
 
 ### 6.3 Profiles
 

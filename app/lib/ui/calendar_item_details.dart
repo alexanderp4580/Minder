@@ -216,11 +216,9 @@ class CalendarItemDetails extends StatelessWidget {
               launcher: launcher,
             ),
           ),
-        if (item.reminderOffsets.isNotEmpty)
-          _row(
-            'Reminders',
-            Text('${item.reminderOffsets.map(offsetLabel).join(', ')} before'),
-          ),
+        if (remindersLabel(item.reminderOffsets, atStart: item.notifiesAtStart)
+            case final reminders?)
+          _row('Reminders', Text(reminders)),
         if (item.reminderOffsets.isEmpty && item.remindAt != null)
           _row('Notification', _when('', item.remindAt, null, '')!),
       ],

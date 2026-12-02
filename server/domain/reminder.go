@@ -71,11 +71,23 @@ type ReminderProjection struct {
 func ProjectReminder(item Item, profile *Profile) ReminderProjection {
 	at, nag := EffectiveReminder(item, profile)
 	offsets := ""
-	if next, ok := NextReminder(item, time.Now()); ok {
-		at, nag = next.UTC().Format(time.RFC3339), item.NagMinutes
-		offsets = fmt.Sprint(item.ReminderOffsets)
+	now := time.Now()
+	if next, ok := NextReminder(item, now); ok {
+		if len(item.ReminderOffsets) > 0 {
+			nag = item.NagMinutes
+			offsets = fmt.Sprint(item.ReminderOffsets)
+		}
+		if len(item.ReminderOffsets) > 0 || !pendingBefore(at, now, next) {
+			at = next.UTC().Format(time.RFC3339)
+		}
 	}
 	return ReminderProjection{at, nag, at != "" && (item.Status == ItemOpen || item.Status == ItemInProgress), offsets}
+}
+
+// pendingBefore reports whether a reminder is still to come and fires before the next one.
+func pendingBefore(at string, now, next time.Time) bool {
+	t, e := time.Parse(time.RFC3339, at)
+	return e == nil && t.After(now) && t.Before(next)
 }
 
 // ReminderStats counts what the reminder pipeline holds. The worker logs it so a missing notification can be traced.
@@ -132,20 +144,49 @@ func reminderAnchor(i Item) (time.Time, bool) {
 	return day.Add(9 * time.Hour), true
 }
 
-// NextReminder returns the earliest offset time strictly after the given time.
-// Offsets already past are dropped, so saving a soon item never fires a late reminder.
+// NextReminder returns the earliest offset time or event start strictly after the given time.
+// Times already past are dropped, so saving a soon item never fires a late reminder.
 func NextReminder(i Item, after time.Time) (time.Time, bool) {
-	anchor, ok := reminderAnchor(i)
-	if !ok {
-		return time.Time{}, false
+	var candidates []time.Time
+	if anchor, ok := reminderAnchor(i); ok {
+		for _, minutes := range i.ReminderOffsets {
+			candidates = append(candidates, anchor.Add(-time.Duration(minutes)*time.Minute))
+		}
+	}
+	if start, ok := eventStart(i); ok {
+		candidates = append(candidates, start)
 	}
 	var next time.Time
 	found := false
-	for _, minutes := range i.ReminderOffsets {
-		at := anchor.Add(-time.Duration(minutes) * time.Minute)
+	for _, at := range candidates {
 		if at.After(after) && (!found || at.Before(next)) {
 			next, found = at, true
 		}
 	}
 	return next, found
+}
+
+// NextEventNotice returns the next notification still due for an event. Other kinds have none.
+func NextEventNotice(i Item, after time.Time) (time.Time, bool) {
+	if i.Kind != KindEvent {
+		return time.Time{}, false
+	}
+	return NextReminder(i, after)
+}
+
+// eventStart is when an event begins: its start time, or local midnight on its start date.
+func eventStart(i Item) (time.Time, bool) {
+	if i.Kind != KindEvent {
+		return time.Time{}, false
+	}
+	if i.StartAt != "" {
+		t, e := time.Parse(time.RFC3339, i.StartAt)
+		return t, e == nil
+	}
+	zone, e := time.LoadLocation(i.Timezone)
+	if i.StartDate == "" || e != nil {
+		return time.Time{}, false
+	}
+	day, e := time.ParseInLocation(time.DateOnly, i.StartDate, zone)
+	return day, e == nil
 }

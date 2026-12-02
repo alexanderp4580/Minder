@@ -106,8 +106,8 @@ func TestReminderChoicesReplaceExplicitReminderAndCanTurnItOff(t *testing.T) {
 			t.Fatal("choice retained explicit reminder")
 		}
 		projection := domain.ProjectReminder(items[0], nil)
-		if len(offsets) == 0 && projection.Active {
-			t.Fatal("unselecting reminders left a notification active")
+		if len(offsets) == 0 && projection.At != proposal.StartAt {
+			t.Fatal("unselecting reminders must leave only the event start notification", projection)
 		}
 		if len(offsets) > 0 && projection.At != start.Add(-time.Hour).Format(time.RFC3339) {
 			t.Fatal("selected reminder does not control schedule", projection)

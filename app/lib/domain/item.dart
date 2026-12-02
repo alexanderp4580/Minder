@@ -158,4 +158,8 @@ class Item {
   }
 
   bool get done => status.finished;
+
+  /// The server notifies an open event at its start.
+  bool get notifiesAtStart =>
+      kind == ItemKind.event && !done && (startAt ?? startDate) != null;
 }

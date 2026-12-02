@@ -65,11 +65,12 @@ Item appointment({
   String location = '',
   String notes = '',
   List<int> offsets = const [],
+  String kind = 'event',
 }) => itemFromJson({
   'id': 'a',
   'title': 'Dentist',
   'status': 'open',
-  'kind': 'event',
+  'kind': kind,
   'start_at': utc(2026, 11, 12, 9),
   'start_local': '2026-11-12T09:00',
   'start_timezone': 'Europe/Amsterdam',

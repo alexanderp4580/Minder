@@ -25,7 +25,7 @@ Connection status tests cover the grace period, the header icon, recovery, no ba
 
 `booking_details_test.dart` covers legacy conflicts, calendar Ref lines, leading zeros beyond the note cap and typed dial targets. Calendar tests cover separate contact/reference rows from both typed JSON and older notes.
 
-`links_test.dart` covers adjacent phone labels, non-breaking spaces, optional international trunk markers, leading-zero numeric references, Dutch/international numbers, booking references, dates, punctuation, overlapping links and encoded maps queries. `link_launcher_test.dart` covers the scheme/target boundary and platform failures. Calendar tests cover zone labels, expandable rows, maps and note links, and 320 px layouts at 1.4× text. `preview_card_test.dart` covers the separated Confirmed footer and its narrow-screen golden.
+`links_test.dart` covers adjacent phone labels, non-breaking spaces, optional international trunk markers, leading-zero numeric references, Dutch/international numbers, booking references, dates, punctuation, overlapping links and encoded maps queries. `link_launcher_test.dart` covers the scheme/target boundary and platform failures. Calendar tests cover zone labels, expandable rows, maps and note links, the event `at start` Reminders row (absent for tasks), and 320 px layouts at 1.4× text. `preview_card_test.dart` covers the separated Confirmed footer and its narrow-screen golden.
 
 Offer card tests (`offer_card_test.dart`) cover wire options, the card and its two buttons, the exact text a tap sends, buttons only on the newest offer, waiting buttons and plain minder entries.
 

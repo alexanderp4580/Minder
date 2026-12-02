@@ -43,6 +43,19 @@ func main() {
 	}
 }
 
+// openStore opens the database and schedules event start notifications before any worker runs.
+func openStore(path string) (*store.Store, error) {
+	database, err := store.Open(path)
+	if err != nil {
+		return nil, errors.New("Database could not open")
+	}
+	if _, err = database.ScheduleEventStarts(time.Now()); err != nil {
+		_ = database.Close() // Store.Close logs shutdown errors.
+		return nil, err
+	}
+	return database, nil
+}
+
 func run(logger *slog.Logger) error {
 	settings, err := config.Load(os.Getenv)
 	if err != nil {
@@ -60,9 +73,9 @@ func run(logger *slog.Logger) error {
 	if authentication == nil {
 		slog.Warn("authentication is disabled (development or test mode)")
 	}
-	database, err := store.Open(settings.DatabasePath)
+	database, err := openStore(settings.DatabasePath)
 	if err != nil {
-		return errors.New("Database could not open")
+		return err
 	}
 	defer func() { _ = database.Close() }() // Store.Close logs shutdown errors.
 	commands := command.New(database)

@@ -119,6 +119,13 @@ String offsetLabel(int minutes) {
   return durationText(minutes);
 }
 
+/// The Reminders row: offsets before the start, then an event's start notification.
+String? remindersLabel(List<int> offsets, {required bool atStart}) {
+  if (offsets.isEmpty) return atStart ? 'At start' : null;
+  final before = '${offsets.map(offsetLabel).join(', ')} before';
+  return atStart ? '$before, at start' : before;
+}
+
 String kindLabel(ItemKind kind) => switch (kind) {
   ItemKind.event => 'Event',
   ItemKind.task => 'Task',

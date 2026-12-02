@@ -7,12 +7,12 @@ Implement inline. Keep changes isolated from main. Deliver an updated APK throug
 
 Chat can propose an explicit reminder time and nag interval. Confirm saves it.
 A reminder appears in chat when due. Android receives Firebase data messages with Done, Snooze and Open actions.
-Swiping does not acknowledge. Tapping the notification body does nothing and leaves the app closed. Done completes the item. Snooze postpones its reminder. Open acknowledges the current reminder.
+Swiping does not acknowledge. Tapping the notification body does nothing and leaves the app closed. Done completes the item; on an event reminder before the start, Done, Open and Snooze close only that reminder and the start notification still fires. Snooze postpones its reminder. Open acknowledges the current reminder.
 Done and Snooze run in the background with the app's own login. A headless Flutter engine runs the action and stops. If it fails or takes more than nine seconds, the notification stays and a message tells the owner to try again or choose Open. Open acknowledges the reminder and opens the app. No public action endpoint or embedded server credential exists.
 
 ## Scheduling
 
-`remind_at` is independent from `due_at`. Existing items do not acquire reminders automatically.
+`remind_at` is independent from `due_at`. Every open event also notifies at its start (`start_at`, or 00:00 local on `start_date`); the server adds this to existing events when it starts. Other items do not acquire reminders automatically.
 `nag_minutes` ranges from 1 to 1440; zero means one alert without repeated nags.
 An explicit reminder defaults to 15-minute nagging when requested through chat.
 The database stores each reminder generation and next firing time. Schedule changes invalidate old action IDs.

@@ -124,29 +124,16 @@ func (s *Service) Act(id string, action domain.ReminderAction, now time.Time) (o
 		}
 		text := "Reminder acknowledged: " + item.Title + "."
 		var change *domain.Change
-		if action == domain.ReminderDone {
+		_, eventPending := domain.NextEventNotice(item, now)
+		if action == domain.ReminderDone && !eventPending {
 			text, change, err = completeReminder(tx, item, now)
 			if err != nil {
 				return err
 			}
-		} else {
-			if err = tx.CloseReminders(item.ID, action.Closed()); err != nil {
-				return err
-			}
-			schedule.State = domain.ReminderAcknowledged
-			schedule.At = time.Unix(0, 0)
-			if action != domain.ReminderAck {
-				schedule.At, err = domain.SnoozeAt(action, item.Timezone, now)
-				if err != nil {
-					return err
-				}
-				schedule.State = domain.ReminderActive
-				text = "Snoozed: " + item.Title + "."
-				next = schedule.At.UTC().Format(time.RFC3339)
-			}
-			if err = tx.UpdateSchedule(schedule); err != nil {
-				return err
-			}
+		} else if next, err = continueSchedule(tx, schedule, item, action, now); err != nil {
+			return err
+		} else if action.Snoozes() {
+			text = "Snoozed: " + item.Title + "."
 		}
 		entry, err := tx.Entry(occurrence.EntryID)
 		if err != nil {
@@ -170,6 +157,39 @@ func (s *Service) Act(id string, action domain.ReminderAction, now time.Time) (o
 	}
 	slog.Info("reminder action", "action", action, "occurrence_id", id, "item_id", itemID, "entry_id", out.ID, "next", next)
 	return
+}
+
+// continueSchedule closes the current firing and moves the schedule on. It returns the next firing time for the log.
+func continueSchedule(tx port.Transaction, schedule domain.ReminderSchedule, item domain.Item, action domain.ReminderAction, now time.Time) (string, error) {
+	if err := tx.CloseReminders(item.ID, action.Closed()); err != nil {
+		return "", err
+	}
+	var err error
+	schedule.At, schedule.State, err = nextAfterAction(item, action, now)
+	if err != nil {
+		return "", err
+	}
+	next := "none"
+	if schedule.State == domain.ReminderActive {
+		next = schedule.At.UTC().Format(time.RFC3339)
+	}
+	return next, tx.UpdateSchedule(schedule)
+}
+
+// nextAfterAction keeps an event's later notifications: acting on an earlier reminder never skips the start.
+func nextAfterAction(item domain.Item, action domain.ReminderAction, now time.Time) (time.Time, domain.ReminderState, error) {
+	pending, eventPending := domain.NextEventNotice(item, now)
+	if action.Snoozes() {
+		at, err := domain.SnoozeAt(action, item.Timezone, now)
+		if eventPending && pending.Before(at) {
+			at = pending
+		}
+		return at, domain.ReminderActive, err
+	}
+	if eventPending {
+		return pending, domain.ReminderActive, nil
+	}
+	return time.Unix(0, 0), domain.ReminderAcknowledged, nil
 }
 
 func completeReminder(tx port.Transaction, item domain.Item, now time.Time) (string, *domain.Change, error) {
