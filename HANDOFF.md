@@ -10,7 +10,7 @@ Every open event notifies at its start (`start_at`, or 00:00 local on `start_dat
 
 APK `.local/artifacts/Minder-0.17.0-arm64.apk`: 19,753,266 bytes, version code 2049, package `io.liveleds.minder`, signer matches 0.16.1, compiled API address is production. SHA-256 `c16b84c9304af304b946d538751f19f390772c0cd0514c6d442d264f97a1faaf`. Telegram confirmed delivery as message 2281 with the matching file size. No physical-phone verification was performed.
 
-`tokencrypt run` passes only the last `--with` secret; nest two `run` calls to pass both Telegram values.
+Pass several TokenCrypt secrets as one list (`tokencrypt run --with a,b`); a repeated `--with` keeps only the last.
 
 ## Release 0.16.1+48
 
