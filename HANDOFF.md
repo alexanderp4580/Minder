@@ -10,7 +10,6 @@ Every open event notifies at its start (`start_at`, or 00:00 local on `start_dat
 
 APK `.local/artifacts/Minder-0.17.0-arm64.apk`: 19,753,266 bytes, version code 2049, package `io.liveleds.minder`, signer matches 0.16.1, compiled API address is production. SHA-256 `c16b84c9304af304b946d538751f19f390772c0cd0514c6d442d264f97a1faaf`. Telegram confirmed delivery as message 2281 with the matching file size. No physical-phone verification was performed.
 
-
 ## Release 0.16.1+48
 
 APK `.local/artifacts/Minder-0.16.1-arm64.apk`: 19,753,266 bytes, version code 2048, package `io.liveleds.minder`, arm64 only. Its verified signer matches 0.16.0, and its compiled API address is production. SHA-256 `e41a1701bb1058b003afdc4d3b65b781d0e902204475b3cbabdbd67d6bb6aedc`. Telegram confirmed delivery as message 2249 with the matching file size. A copy is also in the session workspace. No physical-phone verification was performed.
@@ -199,7 +198,6 @@ The later phone screenshot exposed raw evidence in the email card and missing du
 
 Verification and APK status: [calendar controls evidence](docs/evidence/calendar-controls.md).
 
-
 ## Calendar details 0.8.0
 
 The owner approved calendar details and links with “Fix all”, asked to continue the current work, and requested a clearer Confirmed footer. That 0.8.0 slice needed no server change.
@@ -209,7 +207,6 @@ The owner approved calendar details and links with “Fix all”, asked to conti
 - Confirmed preview cards have a divider, more space, a check icon and semibold text.
 - APK 0.8.0+24 reached Telegram once (message 1998). Full repository checks (135 Flutter tests), release web/APK builds, matching signing certificate and all three browser scenarios passed. Phone review is pending. Details: [calendar details evidence](docs/evidence/calendar-details.md).
 
-
 ## Controls and address brand review
 
 The owner requested a brand guide proposal before app changes, and clarified that the address section inside the card looks odd. `brand/controls-review.html` and its three-page PDF propose neutral disclosure labels with chevrons, aligned address blocks, white underlined links, destination hints and square interaction states. Desktop and mobile PNGs show the draft.
@@ -217,7 +214,6 @@ The owner requested a brand guide proposal before app changes, and clarified tha
 Telegram confirmed one PDF upload (message 1999, 42,266 bytes). Local checks passed at 1280, 390 and 320 px, plus 320 px at 1.4× text; fonts, disclosure toggling and the Maps target passed. The three A4 PDF pages fit without clipping.
 
 The owner approved the guide on 2026-11-13 and clarified that contact/booking values need separate fields, like Address. Canonical guide and shared styles now include the approved treatment. Current implementation and verification: [calendar controls](docs/evidence/calendar-controls.md).
-
 
 ## Current source
 
