@@ -1,10 +1,10 @@
 # Handoff
 
-State on 2026-12-10. Production runs `96b4dd3` from `main` (app 0.17.1+50). Coolify deployment `mpyesrg9tctjridt7zppuimi` finished; read-back is `running:healthy` on that commit with no startup warnings. An earlier queued deployment with a mistyped SHA failed without replacing the running container. No schema change. Rollback pin: `32296ee` on `main`. The owner asked for push, deploy and APK delivery in chat on 2026-12-10; the feature branch is merged and deleted.
+State on 2026-12-10. Production runs `a76ec78` from `main` (app 0.17.2+51). Coolify deployment `bmjamafxcfrgtzxkysc5tjyw` finished; read-back is `running:healthy` on that commit with no warnings or errors at startup. Deployment `bthzdp6elbh7oi600gppdile` failed because it named a mistyped SHA; it left the running container untouched. No schema change. Rollback pin: `32296ee` on `main`. The owner asked for push, deploy and APK delivery in chat on 2026-12-10; feature branches are merged and deleted.
 
 ## Notification buttons (0.17.2+51)
 
-Owner request on 2026-12-10: reminder buttons are Done, Snooze 15m and, with an address, Map. The Open button is gone; tapping the notification body does what Open did (acknowledge and open Minder). App-only change; production keeps the 0.17.1 server (`96b4dd3`), which this APK needs.
+Owner request on 2026-12-10: reminder buttons are Done, Snooze 15m and, with an address, Map. The Open button is gone; tapping the notification body does what Open did (acknowledge and open Minder). No server change; production runs it from `a76ec78`.
 
 Emulator check (disposable Android 15 x64, injected FCM data): the shade shows `Done · Snooze 15m · Map` for an address and `Done · Snooze 15m` without one (`.local/notice-buttons.png`); Map opened Google Maps and left the reminder; a body tap brought `MainActivity` forward and queued `ack` for that reminder. `toolchain/check` exited 0 (335 Flutter tests). APK `.local/artifacts/Minder-0.17.2-arm64.apk`: 19,753,270 bytes, version code 2051, signer matches 0.17.1, no emulator address. SHA-256 `55cea0c2d78f71ec1d17e7539a6cfd83e09432d22f24d16e0b7c4ea1b1021db4`. Telegram confirmed delivery as message 2433 with the matching file size.
 
