@@ -1,6 +1,14 @@
 # Handoff
 
-State on 2026-12-02. Production runs `94a298b` from `main` (app 0.17.0+49). Coolify deployment `xfzmg3lequnvxsi3a35uad1h` finished; read-back is `running:healthy` on that branch and commit, and the startup catch-up changed 0 schedules on this second run. No schema change. Rollback pin: `fd27ac2` on `main`. The owner approved the merge; the feature branch is deleted locally and on origin, so only `main` remains. The detached worktrees and the board stash were removed on 2026-12-02 after a check that `main` holds their work.
+State on 2026-12-10. Production runs `96b4dd3` from `main` (app 0.17.1+50). Coolify deployment `mpyesrg9tctjridt7zppuimi` finished; read-back is `running:healthy` on that commit with no startup warnings. An earlier queued deployment with a mistyped SHA failed without replacing the running container. No schema change. Rollback pin: `32296ee` on `main`. The owner asked for push, deploy and APK delivery in chat on 2026-12-10; the feature branch is merged and deleted.
+
+## Reminder notice details (0.17.1+50)
+
+Reminder pushes carry `body` and `address`. `domain.ReminderNotice` words the firing at send time: `Starts in 30 minutes`, `Starts in 1 week`, `Started 5 minutes ago`, `Due in 2 hours`, `Overdue by 1 day`, or today/tomorrow for date-only items, then the place. Android shows the time and place on one collapsed line and as separate lines when expanded. With a street address, the expanded text adds `Tap to open in Google Maps.` and a body tap opens a Maps search; the reminder stays. Android shows at most three buttons, so Maps is the body tap, not a fourth button.
+
+`toolchain/check` exited 0 (335 Flutter tests, Go race/vet, quality gates, architecture, DOX). Disposable Android 15 x64 emulator, debug build with injected FCM data: collapsed, expanded and Maps-opening views verified by screenshot (`.local/notice-collapsed.png`, `.local/notice-expanded.png`, `.local/notice-maps.png`). No real Firebase delivery or physical-phone check was performed.
+
+APK `.local/artifacts/Minder-0.17.1-arm64.apk`: 19,753,266 bytes, version code 2050, package `io.liveleds.minder`, signer matches 0.17.0, no emulator address. SHA-256 `5ff8112a80eef3cd80e3c052daf1a00354b975c757a579d360695e98bd8d7d4e`. Telegram confirmed delivery as message 2432 with the matching file size.
 
 ## Event start notifications (0.17.0+49)
 
