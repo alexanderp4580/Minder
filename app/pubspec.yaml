@@ -1,7 +1,7 @@
 name: minder
 description: Personal task assistant.
 publish_to: none
-version: 0.17.0+49
+version: 0.17.1+50
 environment:
   sdk: ^3.13.5
 dependencies:

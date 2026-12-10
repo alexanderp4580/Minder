@@ -69,6 +69,12 @@ object MinderNotifications {
             .putExtra("reminder_id", id).putExtra("reminder_action", name)
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
+    // Android shows at most three action buttons, so the body tap opens the map.
+    private fun maps(context: Context, id: String, address: String): PendingIntent {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(address)))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return PendingIntent.getActivity(context, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
     fun show(context: Context, data: Map<String, String>) {
         val id = data["reminder_id"] ?: return
         if (!id.matches(Regex("^[a-zA-Z0-9]+$"))) return
@@ -76,11 +82,19 @@ object MinderNotifications {
         channel(context)
         if (!granted(context)) return
         val title = data["title"]?.take(200) ?: "Minder reminder"
-        val content = if (data["late"] == "true") "Late reminder. Choose Done, Snooze or Open." else "Choose Done, Snooze or Open."
+        val body = data["body"]?.take(600).orEmpty()
+        val address = data["address"]?.take(200).orEmpty()
+        val content = when {
+            body.isNotEmpty() -> body
+            data["late"] == "true" -> "Late reminder. Choose Done, Snooze or Open."
+            else -> "Choose Done, Snooze or Open."
+        }
+        val expanded = if (address.isEmpty()) content else "$content\nTap to open in Google Maps."
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL) else Notification.Builder(context)
+        if (address.isNotEmpty()) builder.setContentIntent(maps(context, id, address))
         val notification = builder.setSmallIcon(R.drawable.ic_minder_notification)
-            .setColor(Color.rgb(224, 18, 26)).setContentTitle(title).setContentText(content)
-            .setStyle(Notification.BigTextStyle().bigText(content))
+            .setColor(Color.rgb(224, 18, 26)).setContentTitle(title).setContentText(content.lines().joinToString(" · "))
+            .setStyle(Notification.BigTextStyle().bigText(expanded))
             .setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_REMINDER)
             .setPriority(Notification.PRIORITY_HIGH).setAutoCancel(false).setOnlyAlertOnce(false)
             .addAction(Notification.Action.Builder(null, "Done", background(context, id, "done")).build())

@@ -66,7 +66,8 @@ func (w *Worker) Tick(ctx context.Context, now time.Time) error {
 		}
 		timeout, cancel := context.WithTimeout(ctx, 15*time.Second)
 		attempt := time.Now()
-		invalid, sendError := w.Sender.Send(timeout, d.Token, map[string]string{"reminder_id": d.OccurrenceID, "title": d.Title, "scheduled_at": d.ScheduledAt, "late": strconv.FormatBool(d.Late)})
+		notice := domain.ReminderNotice(d.Item, now)
+		invalid, sendError := w.Sender.Send(timeout, d.Token, map[string]string{"reminder_id": d.OccurrenceID, "title": d.Title, "scheduled_at": d.ScheduledAt, "late": strconv.FormatBool(d.Late), "body": notice.Body(), "address": notice.Address})
 		cancel()
 		retryAt := now.Add(time.Minute)
 		switch {

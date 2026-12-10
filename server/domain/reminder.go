@@ -23,6 +23,7 @@ type Occurrence struct {
 type Delivery struct {
 	OccurrenceID, DeviceID, Token, Title, ScheduledAt string
 	Late                                              bool
+	Item                                              Item
 }
 
 func ValidateDevice(id, token string) error {

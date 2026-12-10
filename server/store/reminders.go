@@ -118,7 +118,7 @@ func (s *Store) ActiveReminders() ([]domain.Entry, error) {
 	return queryAll[domain.Entry](s.db, "SELECT e.body FROM reminder_occurrence r JOIN chat_entry e ON e.id=r.entry_id WHERE r.state=? ORDER BY e.seq", domain.ReminderActive)
 }
 func (s *Store) Deliveries(now time.Time) ([]domain.Delivery, error) {
-	rows, e := s.db.Query("SELECT p.occurrence_id,p.device_id,d.token,e.body FROM push_delivery p JOIN push_device d ON d.id=p.device_id JOIN reminder_occurrence r ON r.id=p.occurrence_id JOIN chat_entry e ON e.id=r.entry_id WHERE p.sent=0 AND p.next_at<=? AND r.state=? ORDER BY p.next_at LIMIT 100", now.Unix(), domain.ReminderActive)
+	rows, e := s.db.Query("SELECT p.occurrence_id,p.device_id,d.token,e.body,coalesce(i.body,'{}') FROM push_delivery p JOIN push_device d ON d.id=p.device_id JOIN reminder_occurrence r ON r.id=p.occurrence_id JOIN chat_entry e ON e.id=r.entry_id LEFT JOIN item i ON i.id=r.item_id WHERE p.sent=0 AND p.next_at<=? AND r.state=? ORDER BY p.next_at LIMIT 100", now.Unix(), domain.ReminderActive)
 	if e != nil {
 		return nil, e
 	}
@@ -126,12 +126,15 @@ func (s *Store) Deliveries(now time.Time) ([]domain.Delivery, error) {
 	out := []domain.Delivery{}
 	for rows.Next() {
 		var d domain.Delivery
-		var raw string
-		if e = rows.Scan(&d.OccurrenceID, &d.DeviceID, &d.Token, &raw); e != nil {
+		var raw, item string
+		if e = rows.Scan(&d.OccurrenceID, &d.DeviceID, &d.Token, &raw, &item); e != nil {
 			return nil, e
 		}
 		var entry domain.Entry
 		if e = json.Unmarshal([]byte(raw), &entry); e != nil {
+			return nil, e
+		}
+		if e = json.Unmarshal([]byte(item), &d.Item); e != nil {
 			return nil, e
 		}
 		d.Title = entry.Reminder.Title
