@@ -61,7 +61,7 @@ object MinderNotifications {
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
-    // Done and Snooze run in the background. Only Open brings the app to the front.
+    // Done and Snooze run in the background. Only the body tap brings the app to the front.
     private fun background(context: Context, id: String, name: String): PendingIntent {
         val intent = Intent(context, ReminderActionReceiver::class.java)
             .setAction("io.liveleds.minder.NOTIFICATION")
@@ -69,7 +69,6 @@ object MinderNotifications {
             .putExtra("reminder_id", id).putExtra("reminder_action", name)
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
-    // Android shows at most three action buttons, so the body tap opens the map.
     private fun maps(context: Context, id: String, address: String): PendingIntent {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(address)))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -86,21 +85,20 @@ object MinderNotifications {
         val address = data["address"]?.take(200).orEmpty()
         val content = when {
             body.isNotEmpty() -> body
-            data["late"] == "true" -> "Late reminder. Choose Done, Snooze or Open."
-            else -> "Choose Done, Snooze or Open."
+            data["late"] == "true" -> "Late reminder. Tap to open Minder."
+            else -> "Tap to open Minder."
         }
-        val expanded = if (address.isEmpty()) content else "$content\nTap to open in Google Maps."
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL) else Notification.Builder(context)
-        if (address.isNotEmpty()) builder.setContentIntent(maps(context, id, address))
-        val notification = builder.setSmallIcon(R.drawable.ic_minder_notification)
+        builder.setSmallIcon(R.drawable.ic_minder_notification)
             .setColor(Color.rgb(224, 18, 26)).setContentTitle(title).setContentText(content.lines().joinToString(" · "))
-            .setStyle(Notification.BigTextStyle().bigText(expanded))
+            .setStyle(Notification.BigTextStyle().bigText(content))
             .setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_REMINDER)
             .setPriority(Notification.PRIORITY_HIGH).setAutoCancel(false).setOnlyAlertOnce(false)
+            .setContentIntent(action(context, id, "ack"))
             .addAction(Notification.Action.Builder(null, "Done", background(context, id, "done")).build())
             .addAction(Notification.Action.Builder(null, "Snooze 15m", background(context, id, "snooze15")).build())
-            .addAction(Notification.Action.Builder(null, "Open", action(context, id, "ack")).build())
-            .build()
+        if (address.isNotEmpty()) builder.addAction(Notification.Action.Builder(null, "Map", maps(context, id, address)).build())
+        val notification = builder.build()
         context.getSystemService(NotificationManager::class.java).notify(id, 1, notification)
     }
     fun showCapture(context: Context, data: Map<String, String>) {
@@ -152,7 +150,7 @@ object MinderNotifications {
     /** A background action did not finish. The notification stays so the owner can try again or open the app. */
     fun failed(context: Context) {
         prefs(context).edit().remove("pending").apply()
-        android.widget.Toast.makeText(context, "Minder could not finish that. Try again or choose Open.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(context, "Minder could not finish that. Try again or tap the notification to open Minder.", android.widget.Toast.LENGTH_LONG).show()
     }
     fun token(context: Context, complete: (Map<String, Any>) -> Unit) {
         if (!granted(context) || !initialize(context)) {

@@ -26,7 +26,7 @@ An AI agent manages everything in Minder through one command interface that vali
 
 ## Operating Context
 
-The owner captures items by assistant chat (text, voice), email forwarding and manual quick-add. Android notifications carry the reminders, with Done, Snooze and Open actions. The web build is the debug target on the Steam Deck. The app needs a connection to the server.
+The owner captures items by assistant chat (text, voice), email forwarding and manual quick-add. Android notifications carry the reminders, with Done, Snooze and, for an address, Map actions; tapping a notification opens Minder. The web build is the debug target on the Steam Deck. The app needs a connection to the server.
 
 ## Capabilities and Constraints
 
